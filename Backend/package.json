@@ -1,0 +1,15 @@
+{
+  "dependencies": {
+    "@sequelize/postgres": "^7.0.0-alpha.47",
+    "bcrypt": "^6.0.0",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^7.0.10",
+    "uuid": "^13.0.0"
+  },
+  "devDependencies": {
+    "eslint": "^9.38.0",
+    "jest": "^30.2.0"
+  }
+}
