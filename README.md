@@ -1,0 +1,1 @@
+# ProiectMOPS2025
