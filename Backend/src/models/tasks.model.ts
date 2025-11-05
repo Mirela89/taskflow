@@ -1,0 +1,106 @@
+import {
+  DataTypes,
+  Model,
+  InferAttributes,
+  InferCreationAttributes,
+  CreationOptional,
+  NonAttribute,
+} from "@sequelize/core";
+import {
+  Attribute,
+  PrimaryKey,
+  AutoIncrement,
+  NotNull,
+  Table,
+  Default,
+  HasMany,
+} from "@sequelize/core/decorators-legacy";
+import { FavoriteItem } from "./favorites.model";
+import { Comment } from "./comments.model";
+
+@Table({ tableName: "tasks" })
+export class Task extends Model<
+  InferAttributes<Task>,
+  InferCreationAttributes<Task>
+> {
+  // taskId BIGINT PK AUTOINCREMENT
+  @Attribute(DataTypes.BIGINT)
+  @PrimaryKey
+  @AutoIncrement
+  declare id: CreationOptional<number>;
+
+  // projectId BIGINT
+  @Attribute(DataTypes.BIGINT)
+  @NotNull
+  declare projectId: number;
+
+  // sprintId BIGINT
+  @Attribute(DataTypes.BIGINT)
+  @NotNull
+  declare sprintId: number;
+
+  // title TEXT
+  @Attribute(DataTypes.TEXT)
+  @NotNull
+  declare title: string;
+
+  // description TEXT
+  @Attribute(DataTypes.TEXT)
+  @NotNull
+  declare description: string;
+
+  // status ENUM
+  @Attribute(
+    DataTypes.ENUM(
+      "not_started",
+      "in_progress",
+      "stuck",
+      "in_testing",
+      "completed"
+    )
+  )
+  @NotNull
+  @Default("not_started")
+  declare status:
+    | "not_started"
+    | "in_progress"
+    | "stuck"
+    | "in_testing"
+    | "completed";
+
+  // priority ENUM
+  @Attribute(DataTypes.ENUM("low", "medium", "high"))
+  declare priority: "low" | "medium" | "high";
+
+  // dueDate DATE
+  @Attribute(DataTypes.DATE)
+  declare dueDate: Date;
+
+  //createdBy BIGINT ref to USERS
+  @Attribute(DataTypes.BIGINT)
+  @NotNull
+  declare createdBy: number;
+
+  // updatedBy BIGINT
+  @Attribute(DataTypes.BIGINT)
+  declare updatedBy: number;
+
+  // assignedTo BIGINT
+  @Attribute(DataTypes.BIGINT)
+  declare assignedTo: number;
+
+  // assignedBy BIGINT
+  @Attribute(DataTypes.BIGINT)
+  declare assignedBy: number;
+
+  declare createdAt: CreationOptional<Date>;
+
+  declare updatedAt: CreationOptional<Date>;
+
+  // Associations
+  @HasMany(() => FavoriteItem, { foreignKey: "taskId" })
+  declare favoriteItems?: NonAttribute<FavoriteItem[]>;
+
+  @HasMany(() => Comment, { foreignKey: "taskId" })
+  declare taskComments?: NonAttribute<Comment[]>;
+}
