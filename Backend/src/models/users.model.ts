@@ -5,6 +5,7 @@ import {
   InferCreationAttributes,
   CreationOptional,
   NonAttribute,
+  sql,
 } from "@sequelize/core";
 import {
   Attribute,
@@ -15,6 +16,7 @@ import {
   BelongsToMany,
   Table,
   Default,
+  Unique,
 } from "@sequelize/core/decorators-legacy";
 
 import { Comment } from "./comments.model";
@@ -38,9 +40,22 @@ export class User extends Model<
   // email TEXT
   @Attribute(DataTypes.TEXT)
   @NotNull
+  @Unique
   declare email: string;
-  // passwordHash TEXT
 
+  // confirmationToken TEXT
+  @Attribute(DataTypes.UUID)
+  @NotNull
+  @Default(sql.uuidV4)
+  declare confirmationToken: string;
+
+  // isConfirmed TEXT
+  @Attribute(DataTypes.BOOLEAN)
+  @NotNull
+  @Default(false)
+  declare isConfirmed: boolean;
+
+  // passwordHash TEXT
   @Attribute(DataTypes.TEXT)
   @NotNull
   declare passwordHash: string;
