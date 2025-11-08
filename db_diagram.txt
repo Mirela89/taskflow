@@ -1,0 +1,155 @@
+// Project: TaskFlow (MOPS)
+// DB: PostgreSQL
+
+Enum task_priority {
+  low
+  medium
+  high
+}
+
+Enum project_priority {
+  low
+  medium
+  high
+}
+
+Enum user_type {
+  admin
+  manager
+  user
+}
+
+Table users {
+  user_id             bigserial [pk]
+  email          text   [not null, unique]
+  creationToken uuidv4 [not null]
+  isConfirmed boolean [not null]
+  password_hash  text      [not null]
+  first_name      text      [not null]
+  last_name       text [not null]
+  user_role      user_type   [not null, default: "user"]
+  is_active      boolean   [not null, default: true]
+  created_at     timestamp  [not null, default: `now()`]
+  updated_at     timestamp  [not null, default: `now()`]
+}
+
+Table projects {
+  project_id             bigserial [pk]
+  name           text      [not null]
+  description    text
+  due_date       date
+  project_priority project_priority [not null]
+  created_by     bigint    [not null]        // Ref in block
+  created_at     timestamp  [not null, default: `now()`]
+  updated_at     timestamp  [not null, default: `now()`]
+}
+
+Table project_memberships {
+  project_id     bigint    [not null]        // Ref in block
+  user_id        bigint    [not null]        // Ref in block
+  role           varchar   [not null, note: 'manager | member']
+  added_at       timestamp  [not null, default: `now()`]
+
+  Indexes {
+    (project_id, user_id) [pk]
+  }
+}
+
+Enum task_statuses {
+  not_started
+  in_progress
+  stuck
+  in_testing
+  finished
+}
+
+Table sprints {
+  sprint_id             bigserial [pk]
+  project_id     bigint    [not null]        // Ref in block
+  createdBy bigint [not null]
+  name           text      [not null]
+  description           text     
+  start_date     date      [not null]
+  end_date       date      [not null]
+  created_at     timestamp  [not null, default: `now()`]
+  updated_at     timestamp  [not null, default: `now()`]
+}
+
+Table tasks {
+  task_id             bigserial     [pk]
+  project_id     bigint        [not null]    // Ref in block
+  sprint_id      bigint                     // Ref in block
+  title          text          [not null]
+  description    text
+  status      task_statuses       [not null]    // Ref in block
+  priority       task_priority [not null, default: 'medium']
+  due_date       date
+  assignedTo bigint
+  assignedBy bigint
+  created_by     bigint        [not null]    // Ref in block
+  updated_by     bigint                     // Ref in block
+  created_at     timestamp      [not null, default: `now()`]
+  updated_at     timestamp      [not null, default: `now()`]
+}
+
+Table comments {
+  comment_id             bigserial [pk]
+  task_id        bigint    [not null]        // Ref in block
+  author_id      bigint    [not null]        // Ref in block
+  body           text      [not null]
+  created_at     timestamp  [not null, default: `now()`]
+  updated_at     timestamp  [not null, default: `now()`]
+
+  Indexes {
+    task_id
+  }
+}
+
+Table favorites {
+  user_id        bigint    [not null]        // Ref in block
+  task_id        bigint    [not null]        // Ref in block
+  created_at     timestamp  [not null, default: `now()`]
+
+  Indexes {
+    (user_id, task_id) [pk]
+  }
+}
+
+Enum notification_type {
+  task_assigned
+  task_status_change
+  task_updated
+  new_comment
+}
+
+Table notifications {
+  notification_id             bigserial [pk]
+  user_id        bigint    [not null]        // Ref in block
+  type           notification_type   [not null]
+  message text
+  is_read        boolean   [not null, default: false]
+  created_at     timestamp  [not null, default: `now()`]
+  read_at        timestamp
+}
+
+// ---------- Relationships (single source of truth) ----------
+Ref: projects.created_by > users.user_id [delete: restrict]
+
+Ref: project_memberships.project_id > projects.project_id [delete: cascade]
+Ref: project_memberships.user_id    > users.user_id     [delete: cascade]
+
+Ref: sprints.project_id > projects.project_id [delete: cascade]
+Ref: sprints.createdBy > users.user_id [delete: cascade]
+
+Ref: tasks.project_id > projects.project_id        [delete: cascade]
+Ref: tasks.sprint_id  > sprints.sprint_id         [delete: set null]
+Ref: tasks.created_by > users.user_id           [delete: restrict]
+Ref: tasks.updated_by > users.user_id           [delete: set null]
+
+Ref: comments.task_id  > tasks.task_id  [delete: cascade]
+Ref: comments.author_id > users.user_id  [delete: restrict]
+
+Ref: favorites.user_id > users.user_id [delete: cascade]
+Ref: favorites.task_id > tasks.task_id [delete: cascade]
+
+Ref: notifications.user_id > users.user_id [delete: cascade]
