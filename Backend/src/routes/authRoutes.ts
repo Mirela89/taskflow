@@ -100,13 +100,13 @@ router.post(
         firstName,
         passwordHash: hashedPassword,
         confirmationToken: token,
-        isConfirmed: false,
+        isConfirmed: true, // de schimbat dupa ce se face mailul
         isActive: true,
         userRole: "user", // update cand o sa facem cu tipuri de user
       });
 
       await newUser.save();
-      await sendConfirmationEmail(email, token);
+      //await sendConfirmationEmail(email, token);
 
       res.status(201).json({ message: "Înregistrat." });
     } catch (error: any) {
