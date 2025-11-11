@@ -4,6 +4,7 @@ import { sequelize } from "./config/database";
 const modulePrefix = "[Server/Main]";
 import userRoutes from "./routes/userRoutes";
 import authRoutes from "./routes/authRoutes";
+import projectRoutes from "./routes/projectRoutes";
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -14,6 +15,7 @@ app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
 app.use("/api/user", userRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/project", projectRoutes);
 
 const serverPort = process.env.APP_PORT || 3000;
 

@@ -39,7 +39,7 @@ export class Project extends Model<
 
   // dueDate DATE
   @Attribute(DataTypes.DATE)
-  declare dueDate: Date;
+  declare dueDate: Date | null;
 
   // priority ENUM
   @Attribute(DataTypes.ENUM("low", "medium", "high"))

@@ -37,7 +37,7 @@ export class Task extends Model<
   // sprintId BIGINT
   @Attribute(DataTypes.BIGINT)
   @NotNull
-  declare sprintId: number;
+  declare sprintId: number | null;
 
   // title TEXT
   @Attribute(DataTypes.TEXT)
@@ -74,7 +74,7 @@ export class Task extends Model<
 
   // dueDate DATE
   @Attribute(DataTypes.DATE)
-  declare dueDate: Date;
+  declare dueDate: Date | null;
 
   //createdBy BIGINT ref to USERS
   @Attribute(DataTypes.BIGINT)
