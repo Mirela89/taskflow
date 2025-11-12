@@ -2,6 +2,7 @@
 import express from "express";
 import { sequelize } from "./config/database";
 const modulePrefix = "[Server/Main]";
+import cors from "cors";
 import userRoutes from "./routes/userRoutes";
 import authRoutes from "./routes/authRoutes";
 import projectRoutes from "./routes/projectRoutes";
@@ -9,6 +10,36 @@ import dotenv from "dotenv";
 dotenv.config();
 
 const app = express();
+
+const whitelistedDomains = ["http://localhost:3001"];
+
+const corsOptions = {
+  origin: (
+    origin: any,
+    callback: (err: Error | null, allow: boolean) => void
+  ) => {
+    if (!origin) {
+      return callback(null, true);
+    }
+    if (whitelistedDomains.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(
+      new Error(
+        `Politică CORS: originea ${origin} nu este permisă să acceseze această resursă.`
+      ),
+      false
+    );
+  },
+
+  methods: ["GET", "POST", "DELETE", "PUT", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  exposedHeaders: ["Content-Disposition"],
+  credentials: true,
+};
+
+app.use(cors(corsOptions));
 
 app.use(express.json({ limit: '20mb' }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
