@@ -1,0 +1,79 @@
+"use client";
+
+import {
+  Navbar,
+  Nav,
+  Container,
+  NavDropdown,
+  Placeholder,
+} from "react-bootstrap";
+import { useRouter } from "next/navigation";
+
+import { useUser } from "@/contexts/UserContext";
+import { useSessionChecker } from "@/hooks/useSessionChecker";
+
+export default function AppNavbar() {
+  const router = useRouter();
+
+  const { user, loading } = useUser();
+
+  useSessionChecker();
+
+  return (
+    <>
+      <Navbar bg="light" expand="lg">
+        <Container>
+          <Navbar.Brand onClick={() => router.push("/")}>
+            TaskFlow
+          </Navbar.Brand>
+          <Navbar.Toggle aria-controls="main-navbar" />
+          <Navbar.Collapse id="main-navbar">
+            <Nav className="me-auto">
+              <Nav.Link onClick={() => router.push("/link")}>
+                Link 1
+              </Nav.Link>
+            </Nav>
+
+            <Nav className="ms-auto align-items-center">
+              {loading && (
+                <>
+                  <Placeholder as={Nav.Link} animation="glow" className="me-2">
+                    <Placeholder xs={4} />
+                  </Placeholder>
+                  <Placeholder as={Nav.Link} animation="glow">
+                    <Placeholder xs={4} />
+                  </Placeholder>
+                </>
+              )}
+
+              {!loading && !user && (
+                <>
+                  <Nav.Link onClick={() => router.push("/login")}>
+                    Conectare
+                  </Nav.Link>
+                  <Nav.Link onClick={() => router.push("/register")}>
+                    Înregistrare
+                  </Nav.Link>
+                </>
+              )}
+
+              {!loading && user && (
+                <>
+                  <NavDropdown title={`Salut, ${user.username}`} align="end">
+                    <NavDropdown.Item onClick={() => router.push("/myaccount")}>
+                      Contul meu
+                    </NavDropdown.Item>
+                    <NavDropdown.Divider />
+                    <NavDropdown.Item onClick={() => router.push("/logout")}>
+                      Deconectare
+                    </NavDropdown.Item>
+                  </NavDropdown>
+                </>
+              )}
+            </Nav>
+          </Navbar.Collapse>
+        </Container>
+      </Navbar>
+    </>
+  );
+}
