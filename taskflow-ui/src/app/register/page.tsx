@@ -24,7 +24,8 @@ import { useState } from "react";
 
 interface RegisterData {
   email: string;
-  username: string;
+  firstName: string;
+  lastName: string;
   password: string;
 }
 
@@ -37,10 +38,26 @@ export default function RegisterPage() {
     email: Yup.string()
       .email("Adresa de email nu este validă")
       .required("Adresa de email este necesară"),
-    username: Yup.string()
-      .min(4, "Numele de utilizator trebuie să conțină între 4 și 20 de caractere.")
-      .max(20, "Numele de utilizator trebuie să conțină între 4 și 20 de caractere.")
-      .required("Numele de utilizator este necesar"),
+    firstName: Yup.string()
+      .min(
+        3,
+        "Prenumele trebuie să conțină între 3 și 32 de caractere."
+      )
+      .max(
+        32,
+        "Prenumele trebuie să conțină între 3 și 32 de caractere."
+      )
+      .required("Prenumele este necesar"),
+    lastName: Yup.string()
+      .min(
+        3,
+        "Numele trebuie să conțină între 3 și 32 de caractere."
+      )
+      .max(
+        32,
+        "Numele trebuie să conțină între 3 și 32 de caractere."
+      )
+      .required("Numele este necesar"),
     password: Yup.string()
       .min(8, "Parola trebuie să conțină cel puțin 8 caractere")
       .required("Parola este necesară"),
@@ -48,7 +65,8 @@ export default function RegisterPage() {
 
   const initialValues: RegisterData = {
     email: "",
-    username: "",
+    firstName: "",
+    lastName: "",
     password: "",
   };
 
@@ -60,14 +78,13 @@ export default function RegisterPage() {
     setGlobalError(null);
 
     try {
-      await axios.post(
-        "/auth/register",
-        {
-          email: values.email,
-          username: values.username,
-          password: values.password,
-        }
-      );
+      await axios.post("/auth/register", {
+        email: values.email,
+        firstName: values.firstName,
+        lastName: values.lastName,
+        password: values.password,
+        // userRole: "admin"
+      });
 
       router.push("/login");
     } catch (err: any) {
@@ -78,11 +95,7 @@ export default function RegisterPage() {
           response.data.errors;
 
         fieldErrors.forEach(({ path, msg }) => {
-          if (
-            path === "email" ||
-            path === "username" ||
-            path === "password"
-          ) {
+          if (path === "email" || path === "firstName" || path === "lastName" || path === "password") {
             formikHelpers.setFieldError(path as keyof RegisterData, msg);
           }
         });
@@ -135,17 +148,32 @@ export default function RegisterPage() {
                   </Form.Control.Feedback>
                 </Form.Group>
 
-                <Form.Group controlId="username" className="mb-3">
-                  <Form.Label>Nume de utilizator</Form.Label>
+                <Form.Group controlId="firstName" className="mb-3">
+                  <Form.Label>Prenume</Form.Label>
                   <Field
-                    name="username"
+                    name="firstName"
                     type="text"
                     as={Form.Control}
-                    placeholder="numeutilizator"
-                    isInvalid={touched.username && !!errors.username}
+                    placeholder="prenume"
+                    isInvalid={touched.firstName && !!errors.firstName}
                   />
                   <Form.Control.Feedback type="invalid">
-                    <ErrorMessage name="username" />
+                    <ErrorMessage name="firstName" />
+                  </Form.Control.Feedback>
+                </Form.Group>
+
+
+                <Form.Group controlId="lastName" className="mb-3">
+                  <Form.Label>Nume</Form.Label>
+                  <Field
+                    name="lastName"
+                    type="text"
+                    as={Form.Control}
+                    placeholder="nume"
+                    isInvalid={touched.lastName && !!errors.lastName}
+                  />
+                  <Form.Control.Feedback type="invalid">
+                    <ErrorMessage name="lastName" />
                   </Form.Control.Feedback>
                 </Form.Group>
 
