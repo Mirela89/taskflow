@@ -25,6 +25,7 @@ import { Task } from "./tasks.model";
 import { Notification } from "./notifications.model";
 import { Project } from "./projects.model";
 import { Sprint } from "./sprints.model";
+import { ProjectMembership } from "./projectMemberships.model";
 
 @Table({ tableName: "users" })
 export class User extends Model<
@@ -92,28 +93,32 @@ export class User extends Model<
 
   @HasMany(() => FavoriteItem, { foreignKey: "userId" })
   declare favoriteTasks?: NonAttribute<FavoriteItem[]>;
-  
-  @HasMany (() => Task, {foreignKey: "createdBy", inverse: "taskCreator"})
+
+  @HasMany(() => Task, { foreignKey: "createdBy", inverse: "taskCreator" })
   declare createdTasks?: NonAttribute<Task[]>;
 
-  @HasMany (() => Task, {foreignKey: "updatedBy", inverse: "taskUpdater"})
+  @HasMany(() => Task, { foreignKey: "updatedBy", inverse: "taskUpdater" })
   declare updatedTasks?: NonAttribute<Task[]>;
 
-  @HasMany (() => Notification, {foreignKey: "userId"})
+  @HasMany(() => Notification, { foreignKey: "userId" })
   declare userNotifications?: NonAttribute<Notification[]>;
 
-  @HasMany (() => Project, {foreignKey: "createdBy"})
+  @HasMany(() => Project, { foreignKey: "createdBy" })
   declare createdProjects?: NonAttribute<Project[]>;
 
-  @HasMany (() => Sprint, {foreignKey: "createdBy"})
+  @HasMany(() => Sprint, { foreignKey: "createdBy" })
   declare createdSprints?: NonAttribute<Sprint[]>;
 
-  @HasMany (() => Task, {foreignKey: "assignedTo", inverse: "taskAssignee"})
+  @HasMany(() => Task, { foreignKey: "assignedTo", inverse: "taskAssignee" })
   declare tasksAssignedToUser?: NonAttribute<Task[]>;
 
-  @HasMany (() => Task, {foreignKey: "assignedBy", inverse: "taskAssigner"})
+  @HasMany(() => Task, { foreignKey: "assignedBy", inverse: "taskAssigner" })
   declare tasksAssignedByUser?: NonAttribute<Task[]>;
 
-  @BelongsToMany(() => Project, { through: 'ProjectMemberships'})
+  @BelongsToMany(() => Project, {
+    through: () => ProjectMembership,
+    foreignKey: "userId",
+    otherKey: "projectId",
+  })
   declare userProjects?: NonAttribute<Project[]>;
 }

@@ -14,6 +14,7 @@ import {
   Table,
   Default,
   HasMany,
+  AllowNull,
 } from "@sequelize/core/decorators-legacy";
 import { FavoriteItem } from "./favorites.model";
 import { Comment } from "./comments.model";
@@ -36,8 +37,8 @@ export class Task extends Model<
 
   // sprintId BIGINT
   @Attribute(DataTypes.BIGINT)
-  @NotNull
-  declare sprintId: number | null;
+  @AllowNull
+  declare sprintId: CreationOptional<number | null>;
 
   // title TEXT
   @Attribute(DataTypes.TEXT)
@@ -70,11 +71,13 @@ export class Task extends Model<
 
   // priority ENUM
   @Attribute(DataTypes.ENUM("low", "medium", "high"))
-  declare priority: "low" | "medium" | "high";
+  @AllowNull
+  declare priority: CreationOptional<"low" | "medium" | "high" | null>;
 
   // dueDate DATE
   @Attribute(DataTypes.DATE)
-  declare dueDate: Date | null;
+  @AllowNull
+  declare dueDate: CreationOptional<Date | null>;
 
   //createdBy BIGINT ref to USERS
   @Attribute(DataTypes.BIGINT)
