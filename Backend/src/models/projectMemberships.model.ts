@@ -26,10 +26,10 @@ export class ProjectMembership extends Model<
   @Attribute(DataTypes.BIGINT)
   declare projectId: number;
 
-  @Attribute(DataTypes.ENUM("member", "manager", "admin"))
+  @Attribute(DataTypes.ENUM("member", "manager"))
   @NotNull
   @Default("member")
-  declare userRoleInProject: "member" | "manager" | "admin";
+  declare userRoleInProject: "member" | "manager";
 
   declare createdAt: CreationOptional<Date>;
 
