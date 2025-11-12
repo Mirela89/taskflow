@@ -59,7 +59,7 @@ export default function AppNavbar() {
 
               {!loading && user && (
                 <>
-                  <NavDropdown title={`Salut, ${user.username}`} align="end">
+                  <NavDropdown title={`Salut, ${user.firstName}`} align="end">
                     <NavDropdown.Item onClick={() => router.push("/myaccount")}>
                       Contul meu
                     </NavDropdown.Item>
