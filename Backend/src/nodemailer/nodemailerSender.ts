@@ -6,12 +6,6 @@ dotenv.config();
 
 const modulePrefix = "[EmailSender]";
 
-/**
- * Trimite link de confirmare al contului.
- *
- * @param userEmail  Adresa de email la care se trimite
- * @param confirmationToken  Token de confirmare
- */
 export async function sendConfirmationEmail(
   userEmail: string,
   confirmationToken: string
@@ -19,14 +13,14 @@ export async function sendConfirmationEmail(
   const {
     EMAIL,
     APP_HOST = "localhost",
-    APP_PORT = "3000",
+    APP_FRONTEND_PORT = "3001",
   } = process.env as {
     EMAIL: string;
-    APP_PORT: string;
+    APP_FRONTEND_PORT: string;
     APP_HOST?: string;
   };
 
-  const confirmationLink = `https://${APP_HOST}:${APP_PORT}/confirm/${confirmationToken}`;
+  const confirmationLink = `http://${APP_HOST}:${APP_FRONTEND_PORT}/confirm/${confirmationToken}`;
 
   try {
     await transporter.sendMail({

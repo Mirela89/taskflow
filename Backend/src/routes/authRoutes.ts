@@ -62,6 +62,11 @@ const registerValidatorMiddleware = [
     .withMessage(
       "Parola trebuie să conțină cel puțin 8 caractere, o majusculă, o literă mică, un număr și un simbol."
     ),
+    body("userRole")
+    .optional()
+    .isIn(["user", "admin", "manager"])
+    .withMessage("Rolul trebuie să fie user, admin sau manager.")
+    .bail(),
 ];
 
 router.post(
@@ -73,7 +78,7 @@ router.post(
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { email, lastName, firstName, password } = matchedData(
+    const { email, lastName, firstName, password, userRole } = matchedData(
       req,
       { locations: ["body"] }
     ) as {
@@ -81,6 +86,7 @@ router.post(
       lastName: string;
       firstName: string;
       password: string;
+      userRole: "user" | "admin" | "manager" | null;
     };
 
     try {
@@ -100,13 +106,13 @@ router.post(
         firstName,
         passwordHash: hashedPassword,
         confirmationToken: token,
-        isConfirmed: true, // de schimbat dupa ce se face mailul
-        isActive: true,
-        userRole: "user", // update cand o sa facem cu tipuri de user
+        isConfirmed: false,
+        isActive: false,
+        userRole: userRole ? userRole : "user",
       });
 
       await newUser.save();
-      //await sendConfirmationEmail(email, token);
+      await sendConfirmationEmail(email, token);
 
       res.status(201).json({ message: "Înregistrat." });
     } catch (error: any) {
@@ -153,7 +159,7 @@ router.post("/login", loginValidationMiddleware, async (req: any, res: any) => {
 
     const payload = {
       id: user.id,
-      email: user.email // JWT contents
+      email: user.email
     };
 
     const token = jwt.sign(payload, process.env.JWT_SECRET as string, {

@@ -50,6 +50,7 @@ router.post(
       }
 
       user.isConfirmed = true;
+      user.isActive = true;
       await user.save();
       return res.status(200).json({ message: "Email confirmat cu succes." });
     } catch (error) {
@@ -69,6 +70,23 @@ router.get("/user-public-data", authMiddleware, async (req: any, res: any) => {
     return res.status(200).json({ user });
   } catch (error) {
     logger.error(`${modulePrefix} eroare GET /data :`, error);
+    return res.status(500).json({ error: "Eroare server" });
+  }
+});
+
+router.get("/light-profile-data", authMiddleware, async (req: any, res: any) => {
+  const userId = req.user.id;
+  try {
+    const user = await User.findByPk(userId, {attributes: ["firstName", "userRole"]});
+    if (!user) {
+      return res.status(404).json({ error: "Utilizator negăsit." });
+    }
+    return res.status(200).json({
+      firstName: user.firstName,
+      role: user.userRole,
+    });
+  } catch (error) {
+    logger.error(`${modulePrefix} eroare GET /light-profile-data :`, error);
     return res.status(500).json({ error: "Eroare server" });
   }
 });
