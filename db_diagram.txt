@@ -32,18 +32,27 @@ Table projects {
   name           text      [not null]
   description    text
   dueDate       date
-  projectPriority project_priority [not null]
+  projectPriority project_priority
   createdBy     bigint    [not null]        
   createdAt     timestamp  [not null, default: `now()`]
   updatedAt     timestamp  [not null, default: `now()`]
 }
 
-Table ProjectMemberships {
+Enum user_role_in_project {
+  member
+  manager
+}
+
+Table projectMemberships {
+  userId        bigint    [not null]  
   projectId     bigint    [not null]        
-  userId        bigint    [not null]        
-  role           varchar   [not null, note: 'manager | member']
+  userRoleInProject           user_role_in_project  [not null, default: "member"]
   createdAt     timestamp  [not null, default: `now()`]
   updatedAt     timestamp  [not null, default: `now()`]
+
+  Indexes {
+    (userId, projectId) [pk]
+  }
 }
 
 Table sprints {
@@ -78,8 +87,8 @@ Table tasks {
   sprintId      bigint                    
   title          text          [not null]
   description    text
-  status      task_statuses       [not null]   
-  priority       task_priority [not null, default: 'medium']
+  status      task_statuses       [not null, default: "not_started"]   
+  priority       task_priority
   due_date       date
   assignedTo bigint
   assignedBy bigint
@@ -128,8 +137,8 @@ Table notifications {
 // ---------- Relationships
 Ref: projects.createdBy > users.id [delete: restrict]
 
-Ref: ProjectMemberships.projectId > projects.id [delete: cascade]
-Ref: ProjectMemberships.userId    > users.id     [delete: cascade]
+Ref: projectMemberships.projectId > projects.id [delete: cascade]
+Ref: projectMemberships.userId    > users.id     [delete: cascade]
 
 Ref: sprints.projectId > projects.id [delete: cascade]
 Ref: sprints.createdBy > users.id [delete: cascade]
