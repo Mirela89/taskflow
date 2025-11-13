@@ -1,15 +1,17 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import express from "express";
 import { Project } from "../models/projects.model";
 import { User } from "../models/users.model";
 import { Task } from "../models/tasks.model";
 import authMiddleware from "../middleware/authMiddleware";
-import { sequelize } from "../config/database";
-import { body, validationResult } from "express-validator";
+import { body, matchedData, validationResult } from "express-validator";
+import { Sprint } from "../models/sprints.model";
+import { ProjectMembership } from "../models/projectMemberships.model";
 
 const router = express.Router();
 
 router.post(
-  "/add",
+  "/create",
   authMiddleware,
   [
     body("name")
@@ -41,17 +43,19 @@ router.post(
     // Verifică dacă utilizatorul este manager
     const user = await User.findByPk(userId);
     if (!user || user.userRole !== "manager") {
-      return res.status(403).json({ error: "Doar managerii pot crea proiecte." });
-    }
+      return res
+        .status(403)
+        .json({ error: "Doar managerii pot crea proiecte." });
+    } // si adminii pot crea proiecte
 
     try {
       const newProject = await Project.create({
         name,
         description,
-        priority: priority || "medium",
+        priority: priority || null,
         dueDate: dueDate ? new Date(dueDate) : null,
         createdBy: userId,
-      });
+      }); // am facut sa poata sa aiba si null
 
       res.status(201).json({ project: newProject });
     } catch (error: any) {
@@ -61,74 +65,123 @@ router.post(
   }
 );
 
-router.post(
-  "/:projectId/add_member",
-  authMiddleware,
-  async (req: any, res: any) => {
-    const { projectId } = req.params;
-    const { userId } = req.body;
-    const managerId = req.user.id;
+const addMemberToProjectValidator = [
+  body("projectId")
+    .isInt({ min: 1 })
+    .withMessage("projectId trebuie să fie un număr întreg pozitiv.")
+    .toInt(),
 
-    // Verifică dacă utilizatorul este manager
-    const user = await User.findByPk(managerId);
-    if (!user || user.userRole !== "manager") {
-      return res.status(403).json({ error: "Doar managerii pot adăuga membri." });
+  body("newUserId")
+    .isInt({ min: 1 })
+    .withMessage("userId trebuie să fie un număr întreg pozitiv.")
+    .toInt(),
+
+  body("newUserRole")
+    .optional()
+    .isIn(["member", "manager"])
+    .withMessage("newUserRole trebuie să fie 'member' sau 'manager'.")
+    .bail(),
+];
+
+router.post(
+  "/add-member",
+  authMiddleware,
+  addMemberToProjectValidator,
+  async (req: any, res: any) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
     }
 
-    try {
-      // Verifică dacă utilizatorul este managerul proiectului
-      const project: any[] = await sequelize.query(
-        'SELECT * FROM projects WHERE id = ? AND "createdBy" = ?',
-        {
-          replacements: [projectId, managerId],
-          type: 'SELECT',
-        }
-      );
+    const loggedInUserId = Number(req.user.id);
 
-      if (project.length === 0) {
-        return res.status(403).json({ error: "Nu ai permisiunea să adaugi membri în acest proiect." });
+    const { projectId, newUserId, newUserRole } = matchedData(req, {
+      locations: ["body"],
+    }) as {
+      projectId: number;
+      newUserId: number;
+      newUserRole?: "member" | "manager";
+    };
+
+    try {
+      // 1) Verifică dacă proiectul există
+      const project = await Project.findByPk(Number(projectId));
+
+      if (!project) {
+        return res.status(404).json({ error: "Proiectul nu există." });
+      }
+      // 2) Verifică dacă utilizatorul logat este creatorul proiectului sau manager în proiect
+      const isProjectCreator = project.createdBy === loggedInUserId;
+
+      const managerMembership = await ProjectMembership.findOne({
+        where: {
+          projectId,
+          userId: loggedInUserId,
+          userRoleInProject: "manager",
+        },
+      });
+
+      const isProjectManager = managerMembership ? true : false;
+
+      if (!isProjectCreator && !isProjectManager) {
+        return res.status(403).json({
+          error:
+            "Nu ai permisiunea să adaugi membri în acest proiect. Doar creatorul proiectului sau un manager al proiectului pot face modificări.",
+        });
       }
 
-      // Verifică dacă utilizatorul există
-      const user: any[] = await sequelize.query(
-        "SELECT * FROM users WHERE id = ?",
-        {
-          replacements: [userId],
-          type: 'SELECT',
-        }
-      );
+      // 3. Verifică dacă utilizatorul pe care vrei să-l adaugi există
+      const userToAdd = await User.findByPk(newUserId);
 
-      if (user.length === 0) {
+      if (!userToAdd) {
         return res.status(400).json({ error: "Utilizatorul nu există." });
       }
 
-      // Adaugă membru în proiect
-      await sequelize.query(
-        'INSERT INTO "ProjectMemberships" ("projectId", "userId", "createdAt", "updatedAt") VALUES (?, ?, NOW(), NOW())',
-        {
-          replacements: [projectId, userId],
-        }
-      );
+      // 4. Verifică dacă utilizatorul este deja membru al proiectului
 
-      res.status(201).json({ message: "Membru adăugat cu succes." });
-    } catch (error: any) {
+      if (newUserId === loggedInUserId && isProjectCreator) {
+        return res.status(400).json({
+          error: "Creatorul proiectului este deja asociat cu acest proiect.",
+        });
+      }
+
+      const existingMembership = await ProjectMembership.findOne({
+        where: {
+          projectId,
+          userId: newUserId,
+        },
+      });
+
+      if (existingMembership) {
+        return res
+          .status(400)
+          .json({ error: "Utilizatorul este deja membru al proiectului." });
+      }
+
+      // 5. Creează membership-ul în proiect (rol implicit: member)
+      await ProjectMembership.create({
+        projectId: projectId,
+        userId: newUserId,
+        userRoleInProject: newUserRole ? newUserRole : "member",
+      });
+
+      return res.status(201).json({ message: "Membru adăugat cu succes." });
+    } catch (error) {
       console.error("Eroare la adăugarea membrului:", error);
-      res.status(500).json({ error: "Eroare server" });
+      return res.status(500).json({ error: "Eroare server" });
     }
   }
 );
 
 router.post(
-  "/:projectId/add_task",
+  "/:projectId/add-task",
   authMiddleware,
   [
     body("title")
       .exists()
       .withMessage("Titlul taskului este obligatoriu.")
       .isString(),
-    body("description")
-      .optional()
-      .isString(),
+    body("description").optional().isString(),
     body("status")
       .exists()
       .withMessage("Statusul taskului este obligatoriu.")
@@ -140,10 +193,9 @@ router.post(
     body("dueDate")
       .optional()
       .isISO8601()
-      .withMessage("Data limită trebuie să fie în format valid (YYYY-MM-DD)."),
-    body("assignedTo")
-      .optional()
-      .isInt(),
+      .withMessage("Data limită trebuie să fie în format valid (YYYY-MM-DD)."), // de verificat formatul
+    body("assignedTo").optional().isInt(),
+    body("sprintId").optional().isInt(),
   ],
   async (req: any, res: any) => {
     const errors = validationResult(req);
@@ -152,14 +204,33 @@ router.post(
     }
 
     const { projectId } = req.params;
-    const { title, description, status, priority, dueDate, assignedTo } = req.body;
+    const {
+      title,
+      description,
+      status,
+      priority,
+      dueDate,
+      assignedTo,
+      sprintId,
+    } = req.body;
     const userId = req.user.id;
 
     try {
       // Verifică dacă utilizatorul este managerul proiectului
       const project = await Project.findByPk(projectId);
       if (!project || project.createdBy !== userId) {
-        return res.status(403).json({ error: "Nu ai permisiunea să creezi taskuri în acest proiect." });
+        return res.status(403).json({
+          error: "Nu ai permisiunea să creezi taskuri în acest proiect.",
+        });
+      } // daca esti membrul proiectului, poti crea taskuri si tu, ca in Jira
+
+      if (sprintId) {
+        const sprint = await Sprint.findByPk(sprintId);
+        if (!sprint || sprint.projectId !== project.id) {
+          return res
+            .status(400)
+            .json({ error: "Sprintul specificat nu există în acest proiect." });
+        }
       }
 
       // Creează taskul
@@ -173,9 +244,9 @@ router.post(
         assignedTo: assignedTo || null,
         assignedBy: userId,
         createdBy: userId,
-        sprintId: null, // sau ID-ul sprintului, dacă există
+        sprintId: sprintId || null, // sau ID-ul sprintului, dacă există (verificare ca sprintul apartine proiectului)
         updatedBy: userId, // sau alt ID, dacă e cazul
-        });
+      });
 
       res.status(201).json({ task: newTask });
     } catch (error: any) {
