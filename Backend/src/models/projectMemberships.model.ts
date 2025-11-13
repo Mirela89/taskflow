@@ -29,7 +29,7 @@ export class ProjectMembership extends Model<
   @Attribute(DataTypes.ENUM("member", "manager"))
   @NotNull
   @Default("member")
-  declare userRoleInProject: "member" | "manager";
+  declare userRoleInProject: CreationOptional<"member" | "manager">;
 
   declare createdAt: CreationOptional<Date>;
 
