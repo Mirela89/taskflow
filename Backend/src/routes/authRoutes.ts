@@ -86,7 +86,7 @@ router.post(
       lastName: string;
       firstName: string;
       password: string;
-      userRole: "user" | "admin" | "manager" | null;
+      userRole?: "user" | "admin" | "manager";
     };
 
     try {
