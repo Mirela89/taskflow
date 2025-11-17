@@ -5,7 +5,7 @@ import type { NextPage } from "next";
 import { useRouter } from "next/navigation";
 import axios from "@/lib/axios";
 import { Formik, Form as FormikForm, Field } from "formik";
-//import Link from "next/link";
+import Link from "next/link";
 import {
   Container,
   Row,
@@ -23,16 +23,15 @@ interface UserData {
   email: string;
   firstName: string;
   lastName: string;
-  role: string; //de schimbat
-  type: string;
+  role: string;
 }
 
 interface FormData {
   email: string;
   firstName: string;
   lastName: string;
-  accRole: string; //de schimbat
-  accType: string;
+  accRole: string;
+  passwordPlaceholder: string; // câmp doar pentru afișare
 }
 
 const AccountPage: NextPage = () => {
@@ -52,15 +51,40 @@ const AccountPage: NextPage = () => {
       }, 1000);
     }
 
+    // const fetchUser = async () => {
+    //   try {
+    //     const apiResponse = await axios.get<{ user: UserData }>("/user/user-public-data");
+    //     setUserProfileData(apiResponse.data.user);
+    //     // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    //   } catch (err: any) {
+    //     setError(
+    //       err.response?.data?.error || "Eroare preluare date utilizator."
+    //     );
+    //   } finally {
+    //     setLoading(false);
+    //   }
+    // };
+
     const fetchUser = async () => {
       try {
-        const apiResponse = await axios.get<{ user: UserData }>("/user/user-public-data");
-        setUserProfileData(apiResponse.data.user);
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const [publicRes, lightRes] = await Promise.all([
+          axios.get<{ user: { email: string; firstName: string; lastName: string } }>(
+            "/user/user-public-data"
+          ),
+          axios.get<{ firstName: string; role: string }>("/user/light-profile-data"),
+        ]);
+
+        const publicUser = publicRes.data.user;
+        const lightData = lightRes.data;
+
+        setUserProfileData({
+          email: publicUser.email,
+          firstName: publicUser.firstName,
+          lastName: publicUser.lastName,
+          role: lightData.role, 
+        });
       } catch (err: any) {
-        setError(
-          err.response?.data?.error || "Eroare preluare date utilizator."
-        );
+        setError(err.response?.data?.error || "Eroare preluare date utilizator.");
       } finally {
         setLoading(false);
       }
@@ -109,20 +133,21 @@ const AccountPage: NextPage = () => {
     firstName: userProfileData.firstName,
     lastName: userProfileData.lastName,
     accRole:
-      userProfileData.role === "user" ? "utilizator" : userProfileData.role,
-      //----- de schimbat
-    accType:
-      userProfileData.type === "buyer"
-        ? "client"
-        : userProfileData.type === "seller"
-        ? "fotograf"
-        : "proprietar",
+    userProfileData.role === "user"
+      ? "user"
+      : userProfileData.role === "manager"
+      ? "manager"
+      : userProfileData.role === "admin"
+      ? "admin"
+      : userProfileData.role, // fallback, dacă mai adaug roluri
+    passwordPlaceholder: "********", // nu afișăm parola reală
   };
+
 
   return (
     <Container className="py-4">
       <Row>
-        <Col md={3}>
+        {/* <Col md={3}>
           <ButtonGroup vertical className="w-100">
             {userProfileData.type === "seller" && (
               <>
@@ -164,7 +189,7 @@ const AccountPage: NextPage = () => {
             )}
 
           </ButtonGroup>
-        </Col>
+        </Col> */}
 
         <Col md={9}>
           <h2 className="mb-4">Contul meu</h2>
@@ -200,16 +225,42 @@ const AccountPage: NextPage = () => {
                   disabled
                 />
               </BootstrapForm.Group>
-
-              <BootstrapForm.Group className="mb-3" controlId="attestationUID">
-                <BootstrapForm.Label>Tip cont</BootstrapForm.Label>
+              
+              <BootstrapForm.Group className="mb-3" controlId="role">
+                <BootstrapForm.Label>Rol</BootstrapForm.Label>
                 <Field
-                  name="accType"
-                  type="text"
+                name="accRole"
+                type="text"
+                className="form-control"
+                disabled
+                />
+              </BootstrapForm.Group>
+
+              <BootstrapForm.Group className="mb-3" controlId="password">
+                <BootstrapForm.Label>Parolă</BootstrapForm.Label>
+                <Field
+                  name="passwordPlaceholder"
+                  type="password"
                   className="form-control"
                   disabled
                 />
+                <small className="text-muted">
+                  Parola nu este afișată din motive de securitate.  
+                </small>
+                <Link
+                  href="/change-password"
+                  style={{
+                    color: "#0d6efd",
+                    textDecoration: "underline",
+                    cursor: "pointer",
+                    fontSize: "0.9rem",
+                    fontWeight: 500
+                  }}
+                  >
+                    Schimbă parola
+                  </Link>
               </BootstrapForm.Group>
+
 
             </FormikForm>
           </Formik>
