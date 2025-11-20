@@ -29,7 +29,7 @@ export default function AppNavbar() {
           <Navbar.Toggle aria-controls="main-navbar" />
           <Navbar.Collapse id="main-navbar">
             <Nav className="me-auto">
-              <Nav.Link onClick={() => router.push("/projects")}>
+              <Nav.Link onClick={() => router.push("/my-projects")}>
                 Proiecte
               </Nav.Link>
               <Nav.Link onClick={() => router.push("/create")}>
