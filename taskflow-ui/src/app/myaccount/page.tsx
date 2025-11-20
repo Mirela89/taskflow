@@ -145,59 +145,35 @@ const AccountPage: NextPage = () => {
 
 
   return (
-    <Container className="py-4">
-      <Row>
-        {/* <Col md={3}>
-          <ButtonGroup vertical className="w-100">
-            {userProfileData.type === "seller" && (
-              <>
-                <Button
-                  variant="outline-primary"
-                  className="border-bottom-0"
-                  onClick={() => router.push("/myaccount/photos")}
-                >
-                  Fotografiile mele
-                </Button>
-                <Button
-                  variant="outline-primary"
-                  className="border-bottom-0"
-                  onClick={() => router.push(`/user/${userProfileData.firstName}`)}
-                >
-                  Vezi profil public
-                </Button>
-              </>
-            )}
+  <Container className="py-5">
+    <Row className="justify-content-center">
+      <Col md={8} lg={7}>
+        {/* Titlu + buton editare */}
+        <div className="d-flex justify-content-between align-items-start mb-4">
+          <div>
+            <h1 className="h3 mb-1">Contul meu</h1>
+            <p className="text-muted mb-0">
+              Vezi și modifică informațiile contului tău TaskFlow.
+            </p>
+          </div>
 
-            {userProfileData.type === "owner" && (
-              <Button
-                variant="outline-primary"
-                className="border-bottom-0"
-                onClick={() => router.push("/owner")}
-              >
-                Retragere fonduri platformă
-              </Button>
-            )}
+          <Button
+            variant="outline-primary"
+            size="sm"
+            onClick={() => router.push("/myaccount/edit")}
+          >
+            Editează profilul
+          </Button>
+        </div>
 
-            {userProfileData.role === "admin" && (
-              <Button
-                variant="outline-primary"
-                className="border-bottom-0"
-                onClick={() => router.push("/admin")}
-              >
-                Admin platformă
-              </Button>
-            )}
-
-          </ButtonGroup>
-        </Col> */}
-
-        <Col md={9}>
-          <h2 className="mb-4">Contul meu</h2>
-
+        {/* Card cu datele de profil */}
+        <div className="account-card border-0 shadow-sm rounded-4 p-4 bg-white">
           <Formik initialValues={formData} onSubmit={() => {}}>
             <FormikForm>
               <BootstrapForm.Group className="mb-3" controlId="email">
-                <BootstrapForm.Label>Email</BootstrapForm.Label>
+                <BootstrapForm.Label className="fw-semibold small text-uppercase text-muted">
+                  Email
+                </BootstrapForm.Label>
                 <Field
                   name="email"
                   type="email"
@@ -207,7 +183,9 @@ const AccountPage: NextPage = () => {
               </BootstrapForm.Group>
 
               <BootstrapForm.Group className="mb-3" controlId="firstName">
-                <BootstrapForm.Label>Prenume</BootstrapForm.Label>
+                <BootstrapForm.Label className="fw-semibold small text-uppercase text-muted">
+                  Prenume
+                </BootstrapForm.Label>
                 <Field
                   name="firstName"
                   type="text"
@@ -217,7 +195,9 @@ const AccountPage: NextPage = () => {
               </BootstrapForm.Group>
 
               <BootstrapForm.Group className="mb-3" controlId="lastName">
-                <BootstrapForm.Label>Nume</BootstrapForm.Label>
+                <BootstrapForm.Label className="fw-semibold small text-uppercase text-muted">
+                  Nume
+                </BootstrapForm.Label>
                 <Field
                   name="lastName"
                   type="text"
@@ -225,49 +205,53 @@ const AccountPage: NextPage = () => {
                   disabled
                 />
               </BootstrapForm.Group>
-              
+
               <BootstrapForm.Group className="mb-3" controlId="role">
-                <BootstrapForm.Label>Rol</BootstrapForm.Label>
+                <BootstrapForm.Label className="fw-semibold small text-uppercase text-muted">
+                  Rol
+                </BootstrapForm.Label>
                 <Field
-                name="accRole"
-                type="text"
-                className="form-control"
-                disabled
+                  name="accRole"
+                  type="text"
+                  className="form-control"
+                  disabled
                 />
               </BootstrapForm.Group>
 
-              <BootstrapForm.Group className="mb-3" controlId="password">
-                <BootstrapForm.Label>Parolă</BootstrapForm.Label>
+              {/* Parola – placeholder + link schimbare */}
+              <BootstrapForm.Group className="mb-0" controlId="password">
+                <BootstrapForm.Label className="fw-semibold small text-uppercase text-muted">
+                  Parolă
+                </BootstrapForm.Label>
                 <Field
                   name="passwordPlaceholder"
                   type="password"
                   className="form-control"
                   disabled
                 />
-                <small className="text-muted">
-                  Parola nu este afișată din motive de securitate.  
-                </small>
-                <Link
-                  href="/change-password"
-                  style={{
-                    color: "#0d6efd",
-                    textDecoration: "underline",
-                    cursor: "pointer",
-                    fontSize: "0.9rem",
-                    fontWeight: 500
-                  }}
+
+                <div className="d-flex flex-wrap justify-content-between align-items-center mt-1">
+                  <small className="text-muted">
+                    Parola nu este afișată din motive de securitate.
+                  </small>
+
+                  <button
+                    type="button"
+                    className="btn btn-link p-0 ms-1 account-link"
+                    onClick={() => router.push("/change-password")}
                   >
                     Schimbă parola
-                  </Link>
+                  </button>
+                </div>
               </BootstrapForm.Group>
-
-
             </FormikForm>
           </Formik>
-        </Col>
-      </Row>
-    </Container>
-  );
+        </div>
+      </Col>
+    </Row>
+  </Container>
+);
+
 };
 
 export default AccountPage;
