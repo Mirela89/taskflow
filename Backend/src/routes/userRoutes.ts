@@ -216,4 +216,84 @@ router.delete(
   }
 );
 
+const updateProfileValidatorMiddleware = [
+  body("firstName")
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 2, max: 50 })
+    .withMessage("Prenumele trebuie să aibă între 2 și 50 de caractere."),
+  body("lastName")
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 2, max: 50 })
+    .withMessage("Numele trebuie să aibă între 2 și 50 de caractere."),
+  body("email")
+    .optional()
+    .isEmail()
+    .withMessage("Format email invalid.")
+    .normalizeEmail(),
+];
+
+router.put(
+  "/update-profile",
+  authMiddleware,
+  updateProfileValidatorMiddleware,
+  async (req: any, res: any) => {
+    const userId = req.user?.id;
+    const errors = validationResult(req);
+
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const updateData = matchedData(req, { locations: ["body"] }) as {
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+    };
+
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({
+        error: "Niciun câmp valid nu a fost furnizat pentru actualizare.",
+      });
+    }
+
+    try {
+      const user = await User.findByPk(userId);
+      if (!user) {
+        return res.status(404).json({ error: "Utilizatorul nu există." });
+      }
+
+      if (updateData.email && updateData.email !== user.email) {
+        const existingUser = await User.findOne({
+          where: { email: updateData.email },
+        });
+
+        if (existingUser) {
+          return res.status(409).json({ error: "Adresa de email este deja utilizată." });
+        }
+
+        // OPTIONAL: dacă vrei să resetezi confirmarea email-ului
+        // await user.update({ isConfirmed: false, confirmationToken: nouToken });
+      }
+
+      await user.update(updateData);
+
+      const updatedUser = await User.findByPk(userId, {
+        attributes: ["email", "firstName", "lastName", "userRole", "isActive"],
+      });
+
+      return res.status(200).json({
+        message: "Profil actualizat cu succes.",
+        user: updatedUser,
+      });
+    } catch (error) {
+      logger.error(`${modulePrefix} Eroare PUT /update-profile :`, error);
+      return res.status(500).json({ error: "Eroare server" });
+    }
+  }
+);
+
 export default router;
