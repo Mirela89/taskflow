@@ -13,7 +13,7 @@ import {
   CreationOptional,
 } from "@sequelize/core";
 
-@Table({ tableName: "ProjectMemberships" })
+@Table({ tableName: "projectMemberships" })
 export class ProjectMembership extends Model<
   InferAttributes<ProjectMembership>,
   InferCreationAttributes<ProjectMembership>
