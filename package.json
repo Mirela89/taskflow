@@ -1,0 +1,20 @@
+{
+  "name": "proiectmops2025",
+  "version": "1.0.0",
+  "description": "",
+  "homepage": "https://github.com/AlexMihai1126/ProiectMOPS2025#readme",
+  "bugs": {
+    "url": "https://github.com/AlexMihai1126/ProiectMOPS2025/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AlexMihai1126/ProiectMOPS2025.git"
+  },
+  "license": "ISC",
+  "scripts": {
+    "start": "concurrently -n backend,ui -c \"bgBlue.bold\",\"bgMagenta.bold\" \"cd Backend && npm run dev\" \"cd taskflow-ui && npm run dev\""
+  },
+  "dependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
