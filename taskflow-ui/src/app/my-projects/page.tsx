@@ -38,12 +38,27 @@ const MyProjectsPage: NextPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // state pentru formularul de adăugare membru
+  // ---- state pentru formularul de adăugare membru ----
   const [showAddMemberFor, setShowAddMemberFor] = useState<number | null>(null);
   const [newUserId, setNewUserId] = useState<string>("");
   const [newUserRole, setNewUserRole] = useState<"member" | "manager">("member");
   const [addMemberLoading, setAddMemberLoading] = useState(false);
   const [addMemberError, setAddMemberError] = useState<string | null>(null);
+
+  // ---- state pentru formularul de adăugare task ----
+  const [showAddTaskFor, setShowAddTaskFor] = useState<number | null>(null);
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDescription, setTaskDescription] = useState("");
+  const [taskStatus, setTaskStatus] = useState<
+    "not_started" | "in_progress" | "stuck" | "in_testing" | "finished"
+  >("not_started");
+  const [taskPriority, setTaskPriority] = useState<"low" | "medium" | "high">(
+    "medium"
+  );
+  const [taskDueDate, setTaskDueDate] = useState("");
+  const [taskAssignedTo, setTaskAssignedTo] = useState("");
+  const [addTaskLoading, setAddTaskLoading] = useState(false);
+  const [addTaskError, setAddTaskError] = useState<string | null>(null);
 
   useEffect(() => {
     if (userLoading) return;
@@ -63,7 +78,7 @@ const MyProjectsPage: NextPage = () => {
       } catch (err: any) {
         setError(
           err.response?.data?.error ||
-            "A apărut o eroare la preluarea proiectelor."
+          "A apărut o eroare la preluarea proiectelor."
         );
       } finally {
         setLoading(false);
@@ -96,6 +111,7 @@ const MyProjectsPage: NextPage = () => {
     return "High";
   };
 
+  // ---- Membri ----
   const handleOpenAddMember = (projectId: number) => {
     setShowAddMemberFor((current) => (current === projectId ? null : projectId));
     setNewUserId("");
@@ -135,15 +151,81 @@ const MyProjectsPage: NextPage = () => {
     }
   };
 
+  // ---- Taskuri ----
+  const handleOpenAddTask = (projectId: number) => {
+    setShowAddTaskFor((current) => (current === projectId ? null : projectId));
+    setTaskTitle("");
+    setTaskDescription("");
+    setTaskStatus("not_started");
+    setTaskPriority("medium");
+    setTaskDueDate("");
+    setTaskAssignedTo("");
+    setAddTaskError(null);
+  };
+
+
+  const handleAddTask = async (projectId: number) => {
+    setAddTaskError(null);
+
+    if (!taskTitle.trim()) {
+      setAddTaskError("Titlul taskului este obligatoriu.");
+      return;
+    }
+
+    // validare opțională pentru assignedTo
+    let assignedToNumber: number | undefined = undefined;
+    if (taskAssignedTo.trim() !== "") {
+      const parsed = Number(taskAssignedTo);
+      if (!parsed || parsed <= 0 || !Number.isInteger(parsed)) {
+        setAddTaskError("ID-ul utilizatorului trebuie să fie un număr întreg pozitiv.");
+        return;
+      }
+      assignedToNumber = parsed;
+    }
+
+    try {
+      setAddTaskLoading(true);
+      await axios.post("/project/add-task", {
+        projectId,
+        title: taskTitle.trim(),
+        description: taskDescription.trim() || undefined,
+        status: taskStatus,
+        priority: taskPriority,
+        dueDate: taskDueDate || undefined,
+        assignedTo: assignedToNumber,
+      });
+
+      toast.success("Task creat cu succes.");
+      setShowAddTaskFor(null);
+      setTaskTitle("");
+      setTaskDescription("");
+      setTaskStatus("not_started");
+      setTaskPriority("medium");
+      setTaskDueDate("");
+      setTaskAssignedTo("");
+    } catch (err: any) {
+      const msg =
+        err.response?.data?.error ||
+        err.response?.data?.errors?.[0]?.msg ||
+        "A apărut o eroare la crearea taskului.";
+      setAddTaskError(msg);
+    } finally {
+      setAddTaskLoading(false);
+    }
+  };
+
+
   return (
     <Container className="py-4">
       <Row className="mb-3">
         <Col className="d-flex justify-content-between align-items-center">
           <h2>Proiectele mele</h2>
 
-          <Link href="/create" className="btn btn-primary">
-            + Proiect nou
-          </Link>
+          {(user?.role === "manager" || user?.role === "admin") && (
+            <Link href="/create" className="btn btn-primary">
+              + Proiect nou
+            </Link>
+          )}
         </Col>
       </Row>
 
@@ -159,8 +241,7 @@ const MyProjectsPage: NextPage = () => {
         <Row>
           <Col>
             <Alert variant="info">
-              Nu ai încă niciun proiect.
-              {" "}
+              Nu ai încă niciun proiect.{" "}
               <Link href="/create">Creează un proiect nou</Link>.
             </Alert>
           </Col>
@@ -171,6 +252,9 @@ const MyProjectsPage: NextPage = () => {
             const canManageMembers =
               project.userRoleInProject === "creator" ||
               project.userRoleInProject === "manager";
+
+            // add-task este permis doar pentru creator (conform backend-ului actual)
+            const canAddTasks = project.userRoleInProject === "creator";
 
             return (
               <Col md={4} className="mb-3" key={project.id}>
@@ -205,27 +289,48 @@ const MyProjectsPage: NextPage = () => {
                     </div>
                   </Card.Body>
 
-                  {canManageMembers && (
+                  {(canManageMembers || canAddTasks) && (
                     <Card.Footer>
-                      <Button
-                        variant="outline-primary"
-                        size="sm"
-                        onClick={() => handleOpenAddMember(project.id)}
-                      >
-                        {showAddMemberFor === project.id
-                          ? "Anulează"
-                          : "Adaugă membru"}
-                      </Button>
+                      {/* butoane de acțiune */}
+                      <div className="d-flex flex-wrap gap-2 mb-2">
+                        {canManageMembers && (
+                          <Button
+                            variant="outline-primary"
+                            size="sm"
+                            onClick={() => handleOpenAddMember(project.id)}
+                          >
+                            {showAddMemberFor === project.id
+                              ? "Anulează"
+                              : "Adaugă membru"}
+                          </Button>
+                        )}
 
-                      {showAddMemberFor === project.id && (
-                        <div className="mt-3">
+                        {canAddTasks && (
+                          <Button
+                            variant="outline-success"
+                            size="sm"
+                            onClick={() => handleOpenAddTask(project.id)}
+                          >
+                            {showAddTaskFor === project.id
+                              ? "Anulează task"
+                              : "Adaugă task"}
+                          </Button>
+                        )}
+                      </div>
+
+                      {/* formular adăugare membru */}
+                      {canManageMembers && showAddMemberFor === project.id && (
+                        <div className="mt-2">
                           {addMemberError && (
                             <Alert variant="danger" className="py-1 mb-2">
                               {addMemberError}
                             </Alert>
                           )}
 
-                          <Form.Group className="mb-2" controlId={`userId-${project.id}`}>
+                          <Form.Group
+                            className="mb-2"
+                            controlId={`userId-${project.id}`}
+                          >
                             <Form.Label className="mb-1">
                               ID utilizator
                             </Form.Label>
@@ -238,14 +343,19 @@ const MyProjectsPage: NextPage = () => {
                             />
                           </Form.Group>
 
-                          <Form.Group className="mb-2" controlId={`role-${project.id}`}>
+                          <Form.Group
+                            className="mb-2"
+                            controlId={`role-${project.id}`}
+                          >
                             <Form.Label className="mb-1">
                               Rol în proiect
                             </Form.Label>
                             <Form.Select
                               value={newUserRole}
                               onChange={(e) =>
-                                setNewUserRole(e.target.value as "member" | "manager")
+                                setNewUserRole(
+                                  e.target.value as "member" | "manager"
+                                )
                               }
                             >
                               <option value="member">Membru</option>
@@ -263,6 +373,153 @@ const MyProjectsPage: NextPage = () => {
                               {addMemberLoading
                                 ? "Se adaugă..."
                                 : "Confirmă adăugarea"}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* formular adăugare task */}
+                      {canAddTasks && showAddTaskFor === project.id && (
+                        <div className="mt-3">
+                          {addTaskError && (
+                            <Alert variant="danger" className="py-1 mb-2">
+                              {addTaskError}
+                            </Alert>
+                          )}
+
+                          <Form.Group
+                            className="mb-2"
+                            controlId={`taskTitle-${project.id}`}
+                          >
+                            <Form.Label className="mb-1">
+                              Titlu task
+                            </Form.Label>
+                            <Form.Control
+                              type="text"
+                              value={taskTitle}
+                              onChange={(e) => setTaskTitle(e.target.value)}
+                              placeholder="Ex: Implementare login"
+                            />
+                          </Form.Group>
+
+                          <Form.Group
+                            className="mb-2"
+                            controlId={`taskDesc-${project.id}`}
+                          >
+                            <Form.Label className="mb-1">
+                              Descriere (opțional)
+                            </Form.Label>
+                            <Form.Control
+                              as="textarea"
+                              rows={2}
+                              value={taskDescription}
+                              onChange={(e) =>
+                                setTaskDescription(e.target.value)
+                              }
+                              placeholder="Detalii despre task..."
+                            />
+                          </Form.Group>
+
+                          <Row className="mb-2">
+                            <Col xs={6}>
+                              <Form.Group controlId={`taskStatus-${project.id}`}>
+                                <Form.Label className="mb-1">
+                                  Status
+                                </Form.Label>
+                                <Form.Select
+                                  value={taskStatus}
+                                  onChange={(e) =>
+                                    setTaskStatus(
+                                      e.target.value as
+                                      | "not_started"
+                                      | "in_progress"
+                                      | "stuck"
+                                      | "in_testing"
+                                      | "finished"
+                                    )
+                                  }
+                                >
+                                  <option value="not_started">
+                                    Neînceput
+                                  </option>
+                                  <option value="in_progress">În lucru</option>
+                                  <option value="stuck">Blocat</option>
+                                  <option value="in_testing">
+                                    În testare
+                                  </option>
+                                  <option value="finished">Finalizat</option>
+                                </Form.Select>
+                              </Form.Group>
+                            </Col>
+
+                            <Col xs={6}>
+                              <Form.Group
+                                controlId={`taskPriority-${project.id}`}
+                              >
+                                <Form.Label className="mb-1">
+                                  Prioritate
+                                </Form.Label>
+                                <Form.Select
+                                  value={taskPriority}
+                                  onChange={(e) =>
+                                    setTaskPriority(
+                                      e.target.value as "low" | "medium" | "high"
+                                    )
+                                  }
+                                >
+                                  <option value="low">Low</option>
+                                  <option value="medium">Medium</option>
+                                  <option value="high">High</option>
+                                </Form.Select>
+                              </Form.Group>
+                            </Col>
+                          </Row>
+
+                          <Form.Group
+                            className="mb-2"
+                            controlId={`taskAssignedTo-${project.id}`}
+                          >
+                            <Form.Label className="mb-1">
+                              ID utilizator responsabil (opțional)
+                            </Form.Label>
+                            <Form.Control
+                              type="number"
+                              min={1}
+                              value={taskAssignedTo}
+                              onChange={(e) => setTaskAssignedTo(e.target.value)}
+                              placeholder="Ex: 3"
+                            />
+                            <Form.Text className="text-muted">
+                              Lasă gol dacă nu vrei să asignezi taskul încă.
+                            </Form.Text>
+                          </Form.Group>
+
+                          <Form.Group
+                            className="mb-2"
+                            controlId={`taskDue-${project.id}`}
+                          >
+                            <Form.Label className="mb-1">
+                              Deadline (opțional)
+                            </Form.Label>
+                            <Form.Control
+                              type="date"
+                              value={taskDueDate}
+                              onChange={(e) =>
+                                setTaskDueDate(e.target.value)
+                              }
+                            />
+                          </Form.Group>
+
+                          <div className="d-flex justify-content-end">
+                            <Button
+                              variant="success"
+                              size="sm"
+                              onClick={() => handleAddTask(project.id)}
+                              disabled={addTaskLoading}
+                            >
+                              {addTaskLoading
+                                ? "Se salvează..."
+                                : "Creează task"}
                             </Button>
                           </div>
                         </div>

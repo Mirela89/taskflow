@@ -32,9 +32,9 @@ export default function AppNavbar() {
               <Nav.Link onClick={() => router.push("/my-projects")}>
                 Proiecte
               </Nav.Link>
-              <Nav.Link onClick={() => router.push("/create")}>
+              {/* <Nav.Link onClick={() => router.push("/create")}>
                 Creare proiect
-              </Nav.Link>
+              </Nav.Link> */}
             </Nav>
 
             <Nav className="ms-auto align-items-center">
