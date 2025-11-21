@@ -59,9 +59,13 @@ export default function EditProfilePage() {
     setError(null);
 
     try {
-      const response = await axios.put("/user/update-profile", form);
-      toast.success("Profil actualizat cu succes!");
+      // 🔹 Trimitem DOAR firstName și lastName
+      await axios.put("/user/update-profile", {
+        firstName: form.firstName,
+        lastName: form.lastName,
+      });
 
+      toast.success("Profil actualizat cu succes!");
       router.replace("/myaccount");
     } catch (err: any) {
       const msg =
@@ -90,6 +94,17 @@ export default function EditProfilePage() {
       {error && <Alert variant="danger">{error}</Alert>}
 
       <BootstrapForm onSubmit={handleSubmit}>
+        {/* Email DOAR pentru afișare, nu editabil */}
+        <BootstrapForm.Group className="mb-3">
+          <BootstrapForm.Label>Email</BootstrapForm.Label>
+          <BootstrapForm.Control
+            type="email"
+            value={form.email}
+            disabled
+            readOnly
+          />
+        </BootstrapForm.Group>
+
         <BootstrapForm.Group className="mb-3">
           <BootstrapForm.Label>Prenume</BootstrapForm.Label>
           <BootstrapForm.Control
@@ -112,20 +127,10 @@ export default function EditProfilePage() {
           />
         </BootstrapForm.Group>
 
-        <BootstrapForm.Group className="mb-3">
-          <BootstrapForm.Label>Email</BootstrapForm.Label>
-          <BootstrapForm.Control
-            type="email"
-            name="email"
-            value={form.email}
-            onChange={handleChange}
-            required
-          />
-        </BootstrapForm.Group>
-
         <div className="d-flex gap-2">
           <Button
             variant="secondary"
+            type="button"
             onClick={() => router.push("/myaccount")}
           >
             Înapoi

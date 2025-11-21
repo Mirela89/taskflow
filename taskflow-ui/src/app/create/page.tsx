@@ -98,7 +98,7 @@ const CreateProjectPage: NextPage = () => {
       });
 
       toast.success("Proiect creat cu succes.");
-      router.push("/projects"); // sau unde vrei tu să duci userul după create
+      router.push("/my-projects"); 
     } catch (err: any) {
       const msg =
         err.response?.data?.error ||
@@ -179,7 +179,7 @@ const CreateProjectPage: NextPage = () => {
                   <Button
                     variant="secondary"
                     type="button"
-                    onClick={() => router.push("/projects")}
+                    onClick={() => router.push("/my-projects")}
                   >
                     Înapoi
                   </Button>
