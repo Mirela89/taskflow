@@ -20,6 +20,4 @@ const logger = createLogger({
   ],
 });
 
-console.log('ERR_LOG=', process.env.ERR_LOG, '  COMBINED_LOG=', process.env.COMBINED_LOG);
-
 export default logger;
