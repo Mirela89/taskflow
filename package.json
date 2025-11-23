@@ -15,6 +15,7 @@
     "start": "concurrently -n backend,ui -c \"bgBlue.bold\",\"bgMagenta.bold\" \"cd Backend && npm run dev\" \"cd taskflow-ui && npm run dev\""
   },
   "dependencies": {
+    "bootstrap-icons": "^1.13.1",
     "concurrently": "^9.2.1"
   }
 }

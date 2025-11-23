@@ -7,6 +7,8 @@ import authMiddleware from "../middleware/authMiddleware";
 import { body, matchedData, validationResult } from "express-validator";
 import { Sprint } from "../models/sprints.model";
 import { ProjectMembership } from "../models/projectMemberships.model";
+import { FavoriteItem } from "../models/favorites.model";
+import { Op } from "sequelize";
 
 const router = express.Router();
 
@@ -332,72 +334,166 @@ router.post(
   }
 );
 
-router.get(
-  "/my-tasks",
-  authMiddleware,
-  async (req: any, res: any) => {
-    const userId = req.user.id;
 
-    try {
-      const tasks = await Task.findAll({
-        where: {
-          assignedTo: userId,
-        },
-      });
+router.get("/my-tasks", authMiddleware, async (req: any, res: any) => {
+  const userId = req.user.id;
 
-      const tasksWithProject = await Promise.all(
-        tasks.map(async (task) => {
-          const project = await Project.findByPk(task.projectId);
-          return {
-            ...task.toJSON(),
-            project: project ? project.toJSON() : null,
-          };
-        })
-      );
+  try {
+    const createdProjects = await Project.findAll({
+      where: { createdBy: userId },
+      attributes: ["id"],
+    });
+    const createdProjectIds = createdProjects.map((p) => p.id);
 
-      res.status(200).json({ tasks: tasksWithProject });
-    } catch (error: any) {
-      console.error("Eroare la preluarea taskurilor:", error);
-      res.status(500).json({ error: "Eroare server" });
-    }
+    const managedMemberships = await ProjectMembership.findAll({
+      where: { userId: userId, userRoleInProject: "manager" },
+      attributes: ["projectId"],
+    });
+    const managedProjectIds = managedMemberships.map((m) => m.projectId);
+
+    const allManagedProjectIds = [
+      ...new Set([...createdProjectIds, ...managedProjectIds]),
+    ];
+
+    // 3. Căutăm task-urile:
+    // Fie sunt asignate mie, FIE fac parte dintr-un proiect pe care îl manageriez
+    // NOTĂ: Dacă nu ai operatorul Op importat, poți face două query-uri și le unești, 
+    // dar varianta cu Op.or este cea mai curată.
+    // Dacă "import { Op } from 'sequelize'" dă eroare, verifică cum e configurat proiectul.
+    
+    // Varianta sigură fără Op complex (dacă nu ești sigur de importuri):
+    // Luăm toate taskurile care îndeplinesc una din condiții
+    const tasks = await Task.findAll(); 
+    
+    const relevantTasks = tasks.filter(task => {
+        const isAssignedToMe = Number(task.assignedTo) === Number(userId);
+        const isInManagedProject = allManagedProjectIds.includes(Number(task.projectId));
+        return isAssignedToMe || isInManagedProject;
+    });
+
+    const userFavorites = await FavoriteItem.findAll({
+      where: { userId: userId },
+      attributes: ["taskId"],
+    });
+    const favoriteTaskIds = new Set(userFavorites.map((f: any) => Number(f.taskId)));
+
+    const tasksWithData = await Promise.all(
+      relevantTasks.map(async (task) => {
+        const project = await Project.findByPk(task.projectId);
+        
+        let assignee = null;
+        if (task.assignedTo) {
+            assignee = await User.findByPk(task.assignedTo, {
+                attributes: ['firstName', 'lastName'] 
+            });
+        }
+
+        return {
+          ...task.toJSON(),
+          project: project ? project.toJSON() : null,
+          isFavorite: favoriteTaskIds.has(Number(task.id)),
+          assignee: assignee ? assignee.toJSON() : null 
+        };
+      })
+    );
+
+    res.status(200).json({ tasks: tasksWithData });
+  } catch (error: any) {
+    console.error("Eroare la preluarea taskurilor:", error);
+    res.status(500).json({ error: "Eroare server" });
   }
-);
+});
+
+// versiunea veche fara favorite
+// router.get(
+//   "/my-tasks",
+//   authMiddleware,
+//   async (req: any, res: any) => {
+//     const userId = req.user.id;
+
+//     try {
+//       const tasks = await Task.findAll({
+//         where: {
+//           assignedTo: userId,
+//         },
+//       });
+
+//       const tasksWithProject = await Promise.all(
+//         tasks.map(async (task) => {
+//           const project = await Project.findByPk(task.projectId);
+//           return {
+//             ...task.toJSON(),
+//             project: project ? project.toJSON() : null,
+//           };
+//         })
+//       );
+
+//       res.status(200).json({ tasks: tasksWithProject });
+//     } catch (error: any) {
+//       console.error("Eroare la preluarea taskurilor:", error);
+//       res.status(500).json({ error: "Eroare server" });
+//     }
+//   }
+// );
 
 //edit status task
-router.put(
-  "/tasks/:taskId",
-  authMiddleware,
-  async (req: any, res: any) => {
+router.put("/tasks/:taskId", authMiddleware, async (req: any, res: any) => {
     const { taskId } = req.params;
     const { status } = req.body;
     const userId = req.user.id;
 
     try {
-      const task = await Task.findByPk(taskId);
-      if (!task) {
-        return res.status(404).json({ error: "Taskul nu există." });
-      }
+        const task = await Task.findByPk(taskId);
+        if (!task) return res.status(404).json({ error: "Taskul nu există." });
 
-      // daca utilizatorul este membru în proiect
-      const membership = await ProjectMembership.findOne({
-        where: {
-          projectId: task.projectId,
-          userId: userId,
-        },
-      });
+        const project = await Project.findByPk(task.projectId);
+        const isProjectCreator = project && Number(project.createdBy) === Number(userId);
 
-      if (!membership) {
-        return res.status(403).json({ error: "Nu ai permisiunea să actualizezi acest task." });
-      }
+        const membership = await ProjectMembership.findOne({ where: { projectId: task.projectId, userId: userId } });
 
-      await task.update({ status });
+        if (!isProjectCreator && !membership) {
+            return res.status(403).json({ error: "Nu ai permisiunea să actualizezi acest task." });
+        }
 
-      res.status(200).json({ task });
+        await task.update({ status });
+        res.status(200).json({ task });
     } catch (error: any) {
-      console.error("Eroare la actualizarea taskului:", error);
-      res.status(500).json({ error: "Eroare server" });
+        console.error("Eroare update task:", error);
+        res.status(500).json({ error: "Eroare server" });
     }
+});
+
+// Adaugă la favorite
+router.post("/favorites", authMiddleware, async (req: any, res: any) => {
+  const userId = req.user.id;
+  const { taskId } = req.body;
+
+  if (!taskId) return res.status(400).json({ error: "Lipseste taskId." });
+
+  try {
+    const existing = await FavoriteItem.findOne({ where: { userId, taskId } });
+    if (existing) return res.status(200).json({ message: "Deja favorit." });
+
+    await FavoriteItem.create({ userId, taskId });
+    res.status(201).json({ message: "Adăugat la favorite." });
+  } catch (error: any) {
+    console.error("Eroare add favorite:", error);
+    res.status(500).json({ error: "Eroare server" });
   }
-);
+});
+
+// Șterge de la favorite
+router.delete("/favorites/:taskId", authMiddleware, async (req: any, res: any) => {
+  const userId = req.user.id;
+  const { taskId } = req.params;
+
+  try {
+    await FavoriteItem.destroy({ where: { userId, taskId } });
+    res.status(200).json({ message: "Șters de la favorite." });
+  } catch (error: any) {
+    console.error("Eroare remove favorite:", error);
+    res.status(500).json({ error: "Eroare server" });
+  }
+});
 
 export default router;
