@@ -220,14 +220,14 @@ const updateProfileValidatorMiddleware = [
     .optional()
     .isString()
     .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage("Prenumele trebuie să aibă între 2 și 50 de caractere."),
+    .isLength({ min: 3, max: 32 })
+    .withMessage("Prenumele trebuie să aibă între 3 și 32 de caractere."),
   body("lastName")
     .optional()
     .isString()
     .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage("Numele trebuie să aibă între 2 și 50 de caractere."),
+    .isLength({ min: 3, max: 32 })
+    .withMessage("Numele trebuie să aibă între 3 și 32 de caractere."),
   body("email")
     .optional()
     .isEmail()
