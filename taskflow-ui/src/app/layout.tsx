@@ -7,7 +7,6 @@ import "./globals.css";
 import AppNavbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { UserProvider } from "@/contexts/UserContext";
-import "bootstrap-icons/font/bootstrap-icons.css";
 
 const inter = Inter({ subsets: ["latin"] });
 

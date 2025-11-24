@@ -8,7 +8,6 @@ import { body, matchedData, validationResult } from "express-validator";
 import { Sprint } from "../models/sprints.model";
 import { ProjectMembership } from "../models/projectMemberships.model";
 import { FavoriteItem } from "../models/favorites.model";
-import { Op } from "sequelize";
 
 const router = express.Router();
 
@@ -254,7 +253,11 @@ const addTaskValidator = [
     .exists()
     .withMessage("Titlul taskului este obligatoriu.")
     .isString(),
-  body("description").optional().isString(),
+  body("description")
+  .exists()
+  .withMessage("Descrierea task-ului este obligatorie.")
+  .isString()
+  .bail(),
   body("status")
     .exists()
     .withMessage("Statusul taskului este obligatoriu.")

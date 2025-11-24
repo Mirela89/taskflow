@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import { useEffect, useState } from "react";
@@ -407,7 +408,7 @@ const MyProjectsPage: NextPage = () => {
                             controlId={`taskDesc-${project.id}`}
                           >
                             <Form.Label className="mb-1">
-                              Descriere (opțional)
+                              Descriere
                             </Form.Label>
                             <Form.Control
                               as="textarea"
