@@ -130,7 +130,7 @@ router.post(
     }) as { currentPassword: string; newPassword: string };
 
     try {
-      const user = await User.findByPk(userId, {attributes: ['passwordHash']});
+      const user = await User.findByPk(userId, {attributes: ['id', 'passwordHash']});
       if (!user) {
         return res.status(404).json({ error: "Utilizatorul nu există." });
       }
@@ -141,8 +141,7 @@ router.post(
       }
 
       const newHash = await bcrypt.hash(newPassword, 10);
-      user.passwordHash = newHash;
-      await user.save();
+      await user.update({passwordHash: newHash});
 
       return res.status(200).json({ message: "Parolă schimbată cu succes." });
     } catch (error) {
@@ -217,23 +216,23 @@ router.delete(
 );
 
 const updateProfileValidatorMiddleware = [
-  body("firstName")
-    .optional()
-    .isString()
-    .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage("Prenumele trebuie să aibă între 2 și 50 de caractere."),
-  body("lastName")
-    .optional()
-    .isString()
-    .trim()
-    .isLength({ min: 2, max: 50 })
-    .withMessage("Numele trebuie să aibă între 2 și 50 de caractere."),
-  body("email")
-    .optional()
-    .isEmail()
-    .withMessage("Format email invalid.")
-    .normalizeEmail(),
+  body("firstName")
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 2, max: 50 })
+    .withMessage("Prenumele trebuie să aibă între 2 și 50 de caractere."),
+  body("lastName")
+    .optional()
+    .isString()
+    .trim()
+    .isLength({ min: 2, max: 50 })
+    .withMessage("Numele trebuie să aibă între 2 și 50 de caractere."),
+  body("email")
+    .optional()
+    .isEmail()
+    .withMessage("Format email invalid.")
+    .normalizeEmail(),
 ];
 
 router.put(
