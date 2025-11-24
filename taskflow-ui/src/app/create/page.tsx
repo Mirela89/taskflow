@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import { useRouter } from "next/navigation";
 import type { NextPage } from "next";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import axios from "@/lib/axios";
 import { useUser } from "@/contexts/UserContext";
 import {
@@ -17,7 +18,6 @@ import {
 import { Formik, Form as FormikForm, Field, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { toast } from "react-toastify";
-
 interface CreateProjectForm {
   name: string;
   description: string;
@@ -56,12 +56,17 @@ const CreateProjectPage: NextPage = () => {
   const router = useRouter();
   const { user, loading: userLoading } = useUser();
   const [serverError, setServerError] = useState<string | null>(null);
+  const hasRedirected = useRef(false);
 
   useEffect(() => {
     if (userLoading) return;
+    if (hasRedirected.current) return;
 
     if (!user) {
-      toast.info("Trebuie să fii autentificat pentru a crea proiecte.");
+      hasRedirected.current = true;
+      toast.info("Trebuie să fii autentificat pentru a crea proiecte.", {
+        toastId: "auth-required",
+      });
       router.replace("/login");
       return;
     }
@@ -98,7 +103,7 @@ const CreateProjectPage: NextPage = () => {
       });
 
       toast.success("Proiect creat cu succes.");
-      router.push("/my-projects"); 
+      router.push("/my-projects");
     } catch (err: any) {
       const msg =
         err.response?.data?.error ||
@@ -168,7 +173,9 @@ const CreateProjectPage: NextPage = () => {
                 </BootstrapForm.Group>
 
                 <BootstrapForm.Group className="mb-4" controlId="dueDate">
-                  <BootstrapForm.Label>Data limită (opțional)</BootstrapForm.Label>
+                  <BootstrapForm.Label>
+                    Data limită (opțional)
+                  </BootstrapForm.Label>
                   <Field name="dueDate" type="date" className="form-control" />
                   <div className="text-danger small">
                     <ErrorMessage name="dueDate" />

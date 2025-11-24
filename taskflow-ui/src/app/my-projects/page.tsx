@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { NextPage } from "next";
 import { useRouter } from "next/navigation";
 import axios from "@/lib/axios";
@@ -60,11 +60,14 @@ const MyProjectsPage: NextPage = () => {
   const [taskAssignedTo, setTaskAssignedTo] = useState("");
   const [addTaskLoading, setAddTaskLoading] = useState(false);
   const [addTaskError, setAddTaskError] = useState<string | null>(null);
+  const hasRedirected = useRef(false);
 
   useEffect(() => {
     if (userLoading) return;
+    if (hasRedirected.current) return;
 
     if (!user) {
+      hasRedirected.current = true;
       toast.info("Trebuie să fii autentificat pentru a vedea proiectele.");
       router.replace("/login");
       return;
