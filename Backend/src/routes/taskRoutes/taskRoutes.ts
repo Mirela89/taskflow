@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import express from "express";
 import { matchedData, validationResult } from "express-validator";
-import { addTaskValidator } from "../validators/taskValidators";
+import { addTaskValidator, assignTaskToMemberValidator } from "../validators/taskValidators";
 import authMiddleware from "../../middleware/authMiddleware";
 import { Project } from "../../models/projects.model";
 import { Sprint } from "../../models/sprints.model";
@@ -71,6 +71,94 @@ router.post(
     } catch (error: any) {
       console.error("Eroare la crearea taskului:", error);
       res.status(500).json({ error: "Eroare server" });
+    }
+  }
+);
+
+router.post(
+  "/assign-task",
+  authMiddleware,
+  assignTaskToMemberValidator,
+  async (req: any, res: any) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const loggedInUserId = Number(req.user.id);
+
+    const { taskId, memberId } = matchedData(req, {
+      locations: ["body"],
+    }) as {
+      taskId: number;
+      memberId: number;
+    };
+
+    try {
+      // 1) Verifică dacă task-ul există
+      const task = await Task.findByPk(taskId);
+      if (!task) {
+        return res.status(404).json({ error: "Task-ul nu există." });
+      }
+
+      // 2) Ia proiectul din task
+      const project = await Project.findByPk(task.projectId);
+      if (!project) {
+        return res.status(404).json({ error: "Proiectul asociat task-ului nu există." });
+      }
+
+      // 3) Verifică drepturile utilizatorului (creator sau manager în proiect)
+      const isProjectCreator = project.createdBy === loggedInUserId;
+
+      const managerMembership = await ProjectMembership.findOne({
+        where: {
+          projectId: project.id,
+          userId: loggedInUserId,
+          userRoleInProject: "manager",
+        },
+      });
+
+      const isProjectManager = managerMembership ? true : false;
+
+      if (!isProjectCreator && !isProjectManager) {
+        return res.status(403).json({
+          error:
+            "Nu ai permisiunea să asignezi task-uri. Doar creatorul proiectului sau un manager al proiectului poate face acest lucru.",
+        });
+      }
+
+      // 4) Verifică dacă membrul selectat există
+      const member = await User.findByPk(memberId);
+      if (!member) {
+        return res.status(400).json({ error: "Utilizatorul nu există." });
+      }
+
+      // 5) Verifică dacă membrul este parte a proiectului
+      const membership = await ProjectMembership.findOne({
+        where: {
+          projectId: project.id,
+          userId: memberId,
+        },
+      });
+
+      if (!membership) {
+        return res.status(400).json({
+          error: "Utilizatorul selectat nu face parte din acest proiect.",
+        });
+      }
+
+      // 6) Asignează task-ul
+      task.assignedTo = memberId;
+      task.assignedBy = loggedInUserId;
+      await task.save();
+
+      return res.status(200).json({
+        message: "Task asignat cu succes.",
+        task,
+      });
+    } catch (error) {
+      console.error("Eroare la asignarea task-ului:", error);
+      return res.status(500).json({ error: "Eroare server" });
     }
   }
 );

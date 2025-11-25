@@ -30,3 +30,15 @@ export const addTaskValidator = [
   body("assignedTo").optional().isInt(),
   body("sprintId").optional().isInt(),
 ];
+
+export const assignTaskToMemberValidator = [
+  body("taskId")
+    .isInt({ min: 1 })
+    .withMessage("taskId trebuie să fie un număr întreg pozitiv.")
+    .toInt(),
+
+  body("memberId")
+    .isInt({ min: 1 })
+    .withMessage("memberId trebuie să fie un număr întreg pozitiv.")
+    .toInt(),
+];
