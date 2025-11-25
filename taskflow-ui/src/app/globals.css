@@ -39,3 +39,166 @@ a {
 .Toastify__toast {
   font-family: inherit !important;
 }
+
+/* chestii noi  -> */
+.accordion-button:focus {
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.accordion-button:not(.collapsed) {
+  background-color: white !important; 
+  color: inherit !important;
+  box-shadow: none !important;
+}
+
+.accordion-button {
+  background-color: white !important;
+}
+
+/* WRAPPER */
+.sort-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* CHIP SELECT DROPDOWN */
+.sort-chip {
+  appearance: none;
+  border: none;
+  background: #f3f4f6;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #444;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.sort-chip:hover {
+  background: #e5e7eb;
+}
+
+/* ASC / DESC BUTTON */
+.sort-btn {
+  border: none;
+  background: #f3f4f6;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #444;
+  cursor: pointer;
+  transition: background 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sort-btn:hover {
+  background: #e5e7eb;
+}
+
+/* WHEN ACTIVE (DESC for example) */
+.sort-btn.active {
+  background: #2563eb;
+  color: white;
+}
+
+.sort-btn.active:hover {
+  background: #1d4ed8;
+}
+
+/* REMOVE UGLY BLUE FOCUS RING */
+.sort-btn:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Elimină orice highlight la select */
+.sort-chip:focus,
+.sort-chip:active,
+.sort-chip:focus-visible,
+.sort-chip:target,
+.sort-chip:hover:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Elimină highlight și de la opțiunile interne */
+.sort-chip option:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Eliminăm stilul bootstrap care forțează box-shadow */
+.form-select:focus {
+  box-shadow: none !important;
+  border-color: #d1d5db !important; /* gri plăcut */
+}
+
+.task-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+}
+
+.task-filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.task-filter-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+}
+
+.task-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-chip {
+  border: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: #f3f4f6;
+  font-size: 13px;
+  font-weight: 500;
+  color: #4b5563;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.05s;
+}
+
+.filter-chip:hover {
+  background-color: #e5e7eb;
+}
+
+.filter-chip--active {
+  background-color: #2563eb;
+  color: #ffffff;
+}
+
+.filter-chip--active:hover {
+  background-color: #1d4ed8;
+}
+
+.filter-chip:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+@media (max-width: 576px) {
+  .task-filters {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
