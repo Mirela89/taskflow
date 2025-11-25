@@ -12,6 +12,7 @@ import {
   Spinner,
 } from "react-bootstrap";
 import { toast } from "react-toastify";
+import { useUser } from "@/contexts/UserContext";
 
 interface UserData {
   email: string;
@@ -31,6 +32,7 @@ export default function EditProfilePage() {
   const [updating, setUpdating] = useState(false);
 
   const router = useRouter();
+  const { refreshUser } = useUser();
 
   // preluăm datele utilizatorului
   useEffect(() => {
@@ -61,12 +63,13 @@ export default function EditProfilePage() {
     setError(null);
 
     try {
-      // 🔹 Trimitem DOAR firstName și lastName
+      // Trimitem DOAR firstName și lastName
       await axios.put("/user/update-profile", {
         firstName: form.firstName,
         lastName: form.lastName,
       });
 
+      await refreshUser();
       toast.success("Profil actualizat cu succes!");
       router.replace("/my-account");
     } catch (err: any) {
