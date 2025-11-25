@@ -13,7 +13,7 @@ import { createProjectValidator, projectDetailsValidator } from "../validators/p
 const router = express.Router();
 
 router.post(
-  "/create",
+  "/new-project",
   authMiddleware,
   createProjectValidator,
   async (req: any, res: any) => {

@@ -226,7 +226,7 @@ const MyProjectsPage: NextPage = () => {
           <h2>Proiectele mele</h2>
 
           {(user?.role === "manager" || user?.role === "admin") && (
-            <Link href="/create" className="btn btn-primary">
+            <Link href="/new-project" className="btn btn-primary">
               + Proiect nou
             </Link>
           )}
@@ -246,7 +246,7 @@ const MyProjectsPage: NextPage = () => {
           <Col>
             <Alert variant="info">
               Nu ai încă niciun proiect.{" "}
-              <Link href="/create">Creează un proiect nou</Link>.
+              <Link href="/new-project">Creează un proiect nou</Link>.
             </Alert>
           </Col>
         </Row>

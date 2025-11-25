@@ -32,7 +32,7 @@ export default function AppNavbar() {
               <Nav.Link onClick={() => router.push("/my-projects")}>
                 Proiecte
               </Nav.Link>
-              {/* <Nav.Link onClick={() => router.push("/create")}>
+              {/* <Nav.Link onClick={() => router.push("/new-project")}>
                 Creare proiect
               </Nav.Link> */}
             </Nav>
@@ -63,7 +63,7 @@ export default function AppNavbar() {
               {!loading && user && (
                 <>
                   <NavDropdown title={`Salut, ${user.firstName}`} align="end">
-                    <NavDropdown.Item onClick={() => router.push("/myaccount")}>
+                    <NavDropdown.Item onClick={() => router.push("/my-account")}>
                       Contul meu
                     </NavDropdown.Item>
                     <NavDropdown.Divider />

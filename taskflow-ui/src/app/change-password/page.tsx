@@ -82,7 +82,7 @@ const ChangePasswordPage: NextPage = () => {
       });
 
       toast.success("Parola a fost schimbată cu succes.");
-      router.push("/myaccount");
+      router.push("/my-account");
     } catch (err: any) {
       const msg =
         err.response?.data?.error ||
@@ -157,7 +157,7 @@ const ChangePasswordPage: NextPage = () => {
                   <Button
                     variant="secondary"
                     type="button"
-                    onClick={() => router.push("/myaccount")}
+                    onClick={() => router.push("/my-account")}
                   >
                     Înapoi la cont
                   </Button>

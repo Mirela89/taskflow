@@ -160,7 +160,7 @@ const AccountPage: NextPage = () => {
           <Button
             variant="outline-primary"
             size="sm"
-            onClick={() => router.push("/myaccount/edit")}
+            onClick={() => router.push("/my-account/edit")}
           >
             Editează profilul
           </Button>

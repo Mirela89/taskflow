@@ -95,7 +95,7 @@ const CreateProjectPage: NextPage = () => {
     setServerError(null);
 
     try {
-      await axios.post("/project/create", {
+      await axios.post("/project/new-project", {
         name: values.name,
         description: values.description,
         priority: values.priority || undefined,

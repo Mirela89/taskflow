@@ -68,7 +68,7 @@ export default function EditProfilePage() {
       });
 
       toast.success("Profil actualizat cu succes!");
-      router.replace("/myaccount");
+      router.replace("/my-account");
     } catch (err: any) {
       const msg =
         err.response?.data?.error ||
@@ -133,7 +133,7 @@ export default function EditProfilePage() {
           <Button
             variant="secondary"
             type="button"
-            onClick={() => router.push("/myaccount")}
+            onClick={() => router.push("/my-account")}
           >
             Înapoi
           </Button>
