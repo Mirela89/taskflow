@@ -137,15 +137,20 @@ router.put(
       return res.status(400).json({ errors: errors.array() });
     }
 
+    // elimină explicit 'email' din obiectul de actualizare
     const updateData = matchedData(req, { locations: ["body"] }) as {
       firstName?: string;
       lastName?: string;
-      email?: string;
+      email?: string; // Poate exista aici, dar va fi șters mai jos
     };
+
+    // Șterge câmpul 'email' din datele care urmează să fie actualizate
+    delete updateData.email; 
+    // ----------------------------
 
     if (Object.keys(updateData).length === 0) {
       return res.status(400).json({
-        error: "Niciun câmp valid nu a fost furnizat pentru actualizare.",
+        error: "Niciun câmp valid nu a fost furnizat pentru actualizare (doar firstName și lastName pot fi modificate).",
       });
     }
 
@@ -154,22 +159,6 @@ router.put(
       if (!user) {
         return res.status(404).json({ error: "Utilizatorul nu există." });
       }
-
-      if (updateData.email && updateData.email !== user.email) {
-        const existingUser = await User.findOne({
-          where: { email: updateData.email },
-        });
-
-        if (existingUser) {
-          return res
-            .status(409)
-            .json({ error: "Adresa de email este deja utilizată." });
-        }
-
-        // OPTIONAL: dacă vrei să resetezi confirmarea email-ului
-        // await user.update({ isConfirmed: false, confirmationToken: nouToken });
-      }
-
       await user.update(updateData);
 
       const updatedUser = await User.findByPk(userId, {
@@ -177,11 +166,11 @@ router.put(
       });
 
       return res.status(200).json({
-        message: "Profil actualizat cu succes.",
+        message: "Profil actualizat cu succes (email-ul nu a fost modificat).",
         user: updatedUser,
       });
     } catch (error) {
-      logger.error(`${modulePrefix} Eroare PUT /update-profile :`, error);
+      // logger.error(`${modulePrefix} Eroare PUT /update-profile :`, error);
       return res.status(500).json({ error: "Eroare server" });
     }
   }
