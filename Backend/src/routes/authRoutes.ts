@@ -7,12 +7,9 @@ import { v4 as uuidv4 } from "uuid";
 import { sendConfirmationEmail } from "../nodemailer/nodemailerSender";
 import { matchedData, validationResult } from "express-validator";
 import { registerValidatorMiddleware, loginValidationMiddleware } from "./validators/authValidators";
-import dotenv from "dotenv";
 import logger from "../logger/loggerConfig";
 import authMiddleware from "../middleware/authMiddleware";
 const modulePrefix = "[AuthRoutes]";
-
-dotenv.config();
 
 const router = express.Router();
 

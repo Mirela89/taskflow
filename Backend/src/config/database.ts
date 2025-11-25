@@ -1,6 +1,5 @@
 import { Sequelize } from "@sequelize/core";
 import { PostgresDialect } from '@sequelize/postgres';
-import dotenv from "dotenv";
 import { User } from "../models/users.model";
 import { Comment } from "../models/comments.model";
 import { Task } from "../models/tasks.model";
@@ -9,7 +8,6 @@ import { Sprint } from "../models/sprints.model";
 import { Project } from "../models/projects.model";
 import { Notification } from "../models/notifications.model";
 import { ProjectMembership } from "../models/projectMemberships.model";
-dotenv.config();
 
 export const sequelize = new Sequelize({
   dialect: PostgresDialect,

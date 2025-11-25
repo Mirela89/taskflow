@@ -1,8 +1,5 @@
 import logger from "../logger/loggerConfig";
 import transporter from "./nodemailerConfig";
-import dotenv from "dotenv";
-
-dotenv.config();
 
 const modulePrefix = "[EmailSender]";
 

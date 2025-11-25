@@ -6,12 +6,10 @@ import cors from "cors";
 import userRoutes from "./routes/userRoutes";
 import authRoutes from "./routes/authRoutes";
 import projectRoutes from "./routes/projectRoutes";
-import dotenv from "dotenv";
 import taskRoutes from "./routes/taskRoutes";
 import cookieParser from "cookie-parser";
 import favoriteRoutes from "./routes/favoriteRoutes";
 import adminRoutes from "./routes/adminRoutes";
-dotenv.config();
 
 const app = express();
 
