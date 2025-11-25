@@ -1,7 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import express from "express";
 import { matchedData, validationResult } from "express-validator";
-import { addTaskValidator, assignTaskToMemberValidator } from "../validators/taskValidators";
+import {
+  addTaskValidator,
+  assignTaskToMemberValidator,
+} from "../validators/taskValidators";
 import authMiddleware from "../../middleware/authMiddleware";
 import { Project } from "../../models/projects.model";
 import { Sprint } from "../../models/sprints.model";
@@ -33,17 +36,38 @@ router.post(
       sprintId,
     } = matchedData(req, { locations: ["body"] });
 
-    const userId = req.user.id;
+    const userId = Number(req.user.id);
 
     try {
-      // daca utilizatorul este managerul proiectului
+      // 1) Verificăm că proiectul există
       const project = await Project.findByPk(projectId);
-      if (!project || project.createdBy !== userId) {
-        return res.status(403).json({
-          error: "Nu ai permisiunea să creezi taskuri în acest proiect.",
+      if (!project) {
+        return res.status(404).json({
+          error: "Proiectul nu există.",
         });
       }
 
+      // 2) Verificăm drepturile utilizatorului: creator sau manager în proiect
+      const isProjectCreator = Number(project.createdBy) === userId;
+
+      const managerMembership = await ProjectMembership.findOne({
+        where: {
+          projectId: project.id,
+          userId: userId,
+          userRoleInProject: "manager",
+        },
+      });
+
+      const isProjectManager = !!managerMembership;
+
+      if (!isProjectCreator && !isProjectManager) {
+        return res.status(403).json({
+          error:
+            "Nu ai permisiunea să creezi taskuri în acest proiect. Doar creatorul proiectului sau un manager poate crea taskuri.",
+        });
+      }
+
+      // 3) Verificăm sprintul (dacă există)
       if (sprintId) {
         const sprint = await Sprint.findByPk(sprintId);
         if (!sprint || sprint.projectId !== project.id) {
@@ -53,6 +77,7 @@ router.post(
         }
       }
 
+      // 4) Creare task
       const newTask = await Task.create({
         projectId,
         title,
@@ -104,7 +129,9 @@ router.post(
       // 2) Ia proiectul din task
       const project = await Project.findByPk(task.projectId);
       if (!project) {
-        return res.status(404).json({ error: "Proiectul asociat task-ului nu există." });
+        return res
+          .status(404)
+          .json({ error: "Proiectul asociat task-ului nu există." });
       }
 
       // 3) Verifică drepturile utilizatorului (creator sau manager în proiect)
@@ -186,36 +213,40 @@ router.get("/my-tasks", authMiddleware, async (req: any, res: any) => {
     // 3. Căutăm task-urile:
     // Fie sunt asignate mie, FIE fac parte dintr-un proiect pe care îl manageriez
     // Luăm toate taskurile care îndeplinesc una din condiții
-    const tasks = await Task.findAll(); 
-    
-    const relevantTasks = tasks.filter(task => {
-        const isAssignedToMe = Number(task.assignedTo) === Number(userId);
-        const isInManagedProject = allManagedProjectIds.includes(Number(task.projectId));
-        return isAssignedToMe || isInManagedProject;
+    const tasks = await Task.findAll();
+
+    const relevantTasks = tasks.filter((task) => {
+      const isAssignedToMe = Number(task.assignedTo) === Number(userId);
+      const isInManagedProject = allManagedProjectIds.includes(
+        Number(task.projectId)
+      );
+      return isAssignedToMe || isInManagedProject;
     });
 
     const userFavorites = await FavoriteItem.findAll({
       where: { userId: userId },
       attributes: ["taskId"],
     });
-    const favoriteTaskIds = new Set(userFavorites.map((f: any) => Number(f.taskId)));
+    const favoriteTaskIds = new Set(
+      userFavorites.map((f: any) => Number(f.taskId))
+    );
 
     const tasksWithData = await Promise.all(
       relevantTasks.map(async (task) => {
         const project = await Project.findByPk(task.projectId);
-        
+
         let assignee = null;
         if (task.assignedTo) {
-            assignee = await User.findByPk(task.assignedTo, {
-                attributes: ['firstName', 'lastName'] 
-            });
+          assignee = await User.findByPk(task.assignedTo, {
+            attributes: ["firstName", "lastName"],
+          });
         }
 
         return {
           ...task.toJSON(),
           project: project ? project.toJSON() : null,
           isFavorite: favoriteTaskIds.has(Number(task.id)),
-          assignee: assignee ? assignee.toJSON() : null 
+          assignee: assignee ? assignee.toJSON() : null,
         };
       })
     );
@@ -229,30 +260,34 @@ router.get("/my-tasks", authMiddleware, async (req: any, res: any) => {
 
 //edit status task
 router.put("/:taskId", authMiddleware, async (req: any, res: any) => {
-    const { taskId } = req.params;
-    const { status } = req.body;
-    const userId = req.user.id;
+  const { taskId } = req.params;
+  const { status } = req.body;
+  const userId = req.user.id;
 
-    try {
-        const task = await Task.findByPk(taskId);
-        if (!task) return res.status(404).json({ error: "Taskul nu există." });
+  try {
+    const task = await Task.findByPk(taskId);
+    if (!task) return res.status(404).json({ error: "Taskul nu există." });
 
-        const project = await Project.findByPk(task.projectId);
-        const isProjectCreator = project && Number(project.createdBy) === Number(userId);
+    const project = await Project.findByPk(task.projectId);
+    const isProjectCreator =
+      project && Number(project.createdBy) === Number(userId);
 
-        const membership = await ProjectMembership.findOne({ where: { projectId: task.projectId, userId: userId } });
+    const membership = await ProjectMembership.findOne({
+      where: { projectId: task.projectId, userId: userId },
+    });
 
-        if (!isProjectCreator && !membership) {
-            return res.status(403).json({ error: "Nu ai permisiunea să actualizezi acest task." });
-        }
-
-        await task.update({ status });
-        res.status(200).json({ task });
-    } catch (error: any) {
-        console.error("Eroare update task:", error);
-        res.status(500).json({ error: "Eroare server" });
+    if (!isProjectCreator && !membership) {
+      return res
+        .status(403)
+        .json({ error: "Nu ai permisiunea să actualizezi acest task." });
     }
-});
 
+    await task.update({ status });
+    res.status(200).json({ task });
+  } catch (error: any) {
+    console.error("Eroare update task:", error);
+    res.status(500).json({ error: "Eroare server" });
+  }
+});
 
 export default router;
