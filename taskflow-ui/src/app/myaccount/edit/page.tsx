@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import { useState, useEffect } from "react";
@@ -39,6 +40,7 @@ export default function EditProfilePage() {
           "/user/user-public-data"
         );
         setForm(response.data.user);
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       } catch (err: any) {
         setError("Nu s-au putut încărca datele utilizatorului.");
       } finally {

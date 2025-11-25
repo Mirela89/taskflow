@@ -88,7 +88,7 @@ const MyTasksPage: NextPage = () => {
 
     const fetchTasks = async () => {
       try {
-        const res = await axios.get<{ tasks: Task[] }>("/project/my-tasks"); 
+        const res = await axios.get<{ tasks: Task[] }>("/tasks/my-tasks"); 
         setTasks(res.data.tasks);
       } catch (err: any) {
         console.error(err);
@@ -111,7 +111,7 @@ const MyTasksPage: NextPage = () => {
     setComments([]); 
 
     try {
-      const res = await axios.get<{ comments: Comment[] }>(`/project/tasks/${task.id}/comments`);
+      const res = await axios.get<{ comments: Comment[] }>(`/tasks/${task.id}/comments`); // todo endpoint comentarii
       setComments(res.data.comments);
     } catch (err) {
       console.error(err);
@@ -125,7 +125,7 @@ const MyTasksPage: NextPage = () => {
     if (!activeTaskForComments || !newCommentText.trim()) return;
 
     try {
-      const res = await axios.post(`/project/tasks/${activeTaskForComments.id}/comments`, {
+      const res = await axios.post(`/tasks/${activeTaskForComments.id}/comments`, { // todo endpoint comentarii
         content: newCommentText,
       });
       setComments([...comments, res.data.comment]);
@@ -144,10 +144,10 @@ const MyTasksPage: NextPage = () => {
       setTogglingFavoriteId(task.id);
       
       if (task.isFavorite) {
-        await axios.delete(`/project/favorites/${task.id}`);
+        await axios.delete(`/favorites/${task.id}`); // de testat
         toast.success("Task eliminat de la favorite.");
       } else {
-        await axios.post(`/project/favorites`, { taskId: task.id });
+        await axios.post(`/favorites/add`, { taskId: task.id }); // de testat
         toast.success("Task adăugat la favorite!");
       }
 
@@ -168,7 +168,7 @@ const MyTasksPage: NextPage = () => {
   const handleStatusChange = async (taskId: number, newStatus: string) => {
     try {
       setUpdatingTaskId(taskId);
-      await axios.put(`/project/tasks/${taskId}`, {
+      await axios.put(`/tasks/${taskId}`, {
         status: newStatus,
       });
 

@@ -189,7 +189,7 @@ const MyProjectsPage: NextPage = () => {
 
     try {
       setAddTaskLoading(true);
-      await axios.post("/project/add-task", {
+      await axios.post("/tasks/add", {
         projectId,
         title: taskTitle.trim(),
         description: taskDescription.trim() || undefined,

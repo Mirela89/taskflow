@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
 import { useEffect, useState } from "react";
@@ -69,7 +70,7 @@ const HomePage: NextPage = () => {
         setError(null);
         const [projRes, taskRes] = await Promise.all([
           axios.get<{ projects: Project[] }>("/project/my-projects"),
-          axios.get<{ tasks: Task[] }>("/project/my-tasks"),
+          axios.get<{ tasks: Task[] }>("/tasks/my-tasks"),
         ]);
 
         setProjects(projRes.data.projects || []);
