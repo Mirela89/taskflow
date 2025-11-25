@@ -258,7 +258,9 @@ const MyProjectsPage: NextPage = () => {
               project.userRoleInProject === "manager";
 
             // add-task este permis doar pentru creator (conform backend-ului actual)
-            const canAddTasks = project.userRoleInProject === "creator";
+            const canAddTasks =
+              project.userRoleInProject === "creator" ||
+              project.userRoleInProject === "manager";
 
             return (
               <Col md={4} className="mb-3" key={project.id}>
