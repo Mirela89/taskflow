@@ -1,0 +1,32 @@
+import { body } from "express-validator";
+
+export const addTaskValidator = [
+  body("projectId")
+    .exists()
+    .withMessage("ID-ul proiectului este obligatoriu.")
+    .isInt()
+    .withMessage("ID-ul proiectului trebuie să fie un număr întreg."),
+  body("title")
+    .exists()
+    .withMessage("Titlul taskului este obligatoriu.")
+    .isString(),
+  body("description")
+  .exists()
+  .withMessage("Descrierea task-ului este obligatorie.")
+  .isString()
+  .bail(),
+  body("status")
+    .exists()
+    .withMessage("Statusul taskului este obligatoriu.")
+    .isIn(["not_started", "in_progress", "stuck", "in_testing", "finished"]),
+  body("priority")
+    .optional()
+    .isIn(["low", "medium", "high"])
+    .withMessage("Prioritatea trebuie să fie low, medium sau high."),
+  body("dueDate")
+    .optional()
+    .isISO8601()
+    .withMessage("Data limită trebuie să fie în format valid (YYYY-MM-DD)."),
+  body("assignedTo").optional().isInt(),
+  body("sprintId").optional().isInt(),
+];

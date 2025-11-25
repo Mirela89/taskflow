@@ -3,29 +3,16 @@ import express from "express";
 import { User } from "../models/users.model";
 import bcrypt from "bcrypt";
 import authMiddleware from "../middleware/authMiddleware";
-import cookieParser from "cookie-parser";
-import dotenv from "dotenv";
+import { validationResult, matchedData } from "express-validator";
 import {
-  body,
-  validationResult,
-  matchedData,
-} from "express-validator";
+  confirmValidatorMiddleware,
+  changePasswordValidatorMiddleware,
+  updateProfileValidatorMiddleware,
+} from "./validators/userValidators";
 import logger from "../logger/loggerConfig";
 const modulePrefix = "[UserRoutes]";
-dotenv.config();
 
 const router = express.Router();
-
-router.use(cookieParser());
-
-const confirmValidatorMiddleware = [
-  body("token")
-    .exists()
-    .withMessage("Token-ul este necesar.")
-    .bail()
-    .isUUID()
-    .withMessage("Format token invalid."),
-];
 
 router.post(
   "/confirm",
@@ -41,7 +28,7 @@ router.post(
     };
 
     try {
-      const user = await User.findOne({ where: {confirmationToken: token} });
+      const user = await User.findOne({ where: { confirmationToken: token } });
       if (!user) {
         return res.status(400).json({ error: "Token invalid" });
       }
@@ -63,7 +50,9 @@ router.post(
 router.get("/user-public-data", authMiddleware, async (req: any, res: any) => {
   const userId = req.user.id;
   try {
-    const user = await User.findByPk(userId, {attributes: ['email', 'firstName', 'lastName']});
+    const user = await User.findByPk(userId, {
+      attributes: ["email", "firstName", "lastName"],
+    });
     if (!user) {
       return res.status(404).json({ error: "Utilizatorul nu există." });
     }
@@ -74,45 +63,28 @@ router.get("/user-public-data", authMiddleware, async (req: any, res: any) => {
   }
 });
 
-router.get("/light-profile-data", authMiddleware, async (req: any, res: any) => {
-  const userId = req.user.id;
-  try {
-    const user = await User.findByPk(userId, {attributes: ["firstName", "userRole"]});
-    if (!user) {
-      return res.status(404).json({ error: "Utilizator negăsit." });
+router.get(
+  "/light-profile-data",
+  authMiddleware,
+  async (req: any, res: any) => {
+    const userId = req.user.id;
+    try {
+      const user = await User.findByPk(userId, {
+        attributes: ["firstName", "userRole"],
+      });
+      if (!user) {
+        return res.status(404).json({ error: "Utilizator negăsit." });
+      }
+      return res.status(200).json({
+        firstName: user.firstName,
+        role: user.userRole,
+      });
+    } catch (error) {
+      logger.error(`${modulePrefix} eroare GET /light-profile-data :`, error);
+      return res.status(500).json({ error: "Eroare server" });
     }
-    return res.status(200).json({
-      firstName: user.firstName,
-      role: user.userRole,
-    });
-  } catch (error) {
-    logger.error(`${modulePrefix} eroare GET /light-profile-data :`, error);
-    return res.status(500).json({ error: "Eroare server" });
   }
-});
-
-const changePasswordValidatorMiddleware = [
-  body("currentPassword")
-    .exists()
-    .withMessage("Parola curentă este necesară.")
-    .bail()
-    .isString(),
-  body("newPassword")
-    .exists()
-    .withMessage("Parola nouă este necesară.")
-    .bail()
-    .isString()
-    .isStrongPassword({
-      minLength: 8,
-      minLowercase: 1,
-      minUppercase: 1,
-      minNumbers: 1,
-      minSymbols: 1,
-    })
-    .withMessage(
-      "Parola nouă trebuie să conțină cel puțin 8 caractere, o majusculă, o literă mică, un număr și un simbol."
-    ),
-];
+);
 
 router.post(
   "/change-password",
@@ -130,7 +102,9 @@ router.post(
     }) as { currentPassword: string; newPassword: string };
 
     try {
-      const user = await User.findByPk(userId, {attributes: ['id', 'passwordHash']});
+      const user = await User.findByPk(userId, {
+        attributes: ["id", "passwordHash"],
+      });
       if (!user) {
         return res.status(404).json({ error: "Utilizatorul nu există." });
       }
@@ -141,7 +115,7 @@ router.post(
       }
 
       const newHash = await bcrypt.hash(newPassword, 10);
-      await user.update({passwordHash: newHash});
+      await user.update({ passwordHash: newHash });
 
       return res.status(200).json({ message: "Parolă schimbată cu succes." });
     } catch (error) {
@@ -150,90 +124,6 @@ router.post(
     }
   }
 );
-
-// admin - deactivate user
-router.patch(
-  "/:userId/deactivate",
-  authMiddleware,
-  async (req: any, res: any) => {
-    const { userId } = req.params;
-    const adminId = req.user.id;
-
-    try {
-      // Verifică dacă utilizatorul este administrator
-      const admin = await User.findByPk(adminId);
-      if (!admin || admin.userRole !== "admin") {
-        return res.status(403).json({ error: "Doar administratorii pot dezactiva utilizatori." });
-      }
-
-      // Dezactivează utilizatorul
-      const user = await User.findByPk(userId);
-      if (!user) {
-        return res.status(404).json({ error: "Utilizatorul nu există." });
-      }
-
-      user.isActive = false;
-      await user.save();
-
-      res.status(200).json({ message: "Utilizatorul a fost dezactivat." });
-    } catch (error: any) {
-      console.error("Eroare la dezactivarea utilizatorului:", error);
-      res.status(500).json({ error: "Eroare server" });
-    }
-  }
-);
-
-
-//admin - delete user
-router.delete(
-  "/:userId/delete",
-  authMiddleware,
-  async (req: any, res: any) => {
-    const { userId } = req.params;
-    const adminId = req.user.id;
-
-    try {
-      // Verifică dacă utilizatorul este administrator
-      const admin = await User.findByPk(adminId);
-      if (!admin || admin.userRole !== "admin") {
-        return res.status(403).json({ error: "Doar administratorii pot șterge utilizatori." });
-      }
-
-      // Șterge utilizatorul
-      const user = await User.findByPk(userId);
-      if (!user) {
-        return res.status(404).json({ error: "Utilizatorul nu există." });
-      }
-
-      await user.destroy();
-
-      res.status(200).json({ message: "Utilizatorul a fost șters." });
-    } catch (error: any) {
-      console.error("Eroare la ștergerea utilizatorului:", error);
-      res.status(500).json({ error: "Eroare server" });
-    }
-  }
-);
-
-const updateProfileValidatorMiddleware = [
-  body("firstName")
-    .optional()
-    .isString()
-    .trim()
-    .isLength({ min: 3, max: 32 })
-    .withMessage("Prenumele trebuie să aibă între 3 și 32 de caractere."),
-  body("lastName")
-    .optional()
-    .isString()
-    .trim()
-    .isLength({ min: 3, max: 32 })
-    .withMessage("Numele trebuie să aibă între 3 și 32 de caractere."),
-  body("email")
-    .optional()
-    .isEmail()
-    .withMessage("Format email invalid.")
-    .normalizeEmail(),
-];
 
 router.put(
   "/update-profile",
@@ -271,7 +161,9 @@ router.put(
         });
 
         if (existingUser) {
-          return res.status(409).json({ error: "Adresa de email este deja utilizată." });
+          return res
+            .status(409)
+            .json({ error: "Adresa de email este deja utilizată." });
         }
 
         // OPTIONAL: dacă vrei să resetezi confirmarea email-ului

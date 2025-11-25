@@ -1,0 +1,170 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import express from "express";
+import { matchedData, validationResult } from "express-validator";
+import { addTaskValidator } from "../validators/taskValidators";
+import authMiddleware from "../../middleware/authMiddleware";
+import { Project } from "../../models/projects.model";
+import { Sprint } from "../../models/sprints.model";
+import { Task } from "../../models/tasks.model";
+import { ProjectMembership } from "../../models/projectMemberships.model";
+import { FavoriteItem } from "../../models/favorites.model";
+import { User } from "../../models/users.model";
+
+const router = express.Router();
+
+router.post(
+  "/add",
+  authMiddleware,
+  addTaskValidator,
+  async (req: any, res: any) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const {
+      projectId,
+      title,
+      description,
+      status,
+      priority,
+      dueDate,
+      assignedTo,
+      sprintId,
+    } = matchedData(req, { locations: ["body"] });
+
+    const userId = req.user.id;
+
+    try {
+      // daca utilizatorul este managerul proiectului
+      const project = await Project.findByPk(projectId);
+      if (!project || project.createdBy !== userId) {
+        return res.status(403).json({
+          error: "Nu ai permisiunea să creezi taskuri în acest proiect.",
+        });
+      }
+
+      if (sprintId) {
+        const sprint = await Sprint.findByPk(sprintId);
+        if (!sprint || sprint.projectId !== project.id) {
+          return res
+            .status(400)
+            .json({ error: "Sprintul specificat nu există în acest proiect." });
+        }
+      }
+
+      const newTask = await Task.create({
+        projectId,
+        title,
+        description,
+        status,
+        priority: priority || "medium",
+        dueDate: dueDate ? new Date(dueDate) : null,
+        assignedTo: assignedTo || null,
+        assignedBy: userId,
+        createdBy: userId,
+        sprintId: sprintId || null,
+        updatedBy: userId,
+      });
+
+      res.status(201).json({ task: newTask });
+    } catch (error: any) {
+      console.error("Eroare la crearea taskului:", error);
+      res.status(500).json({ error: "Eroare server" });
+    }
+  }
+);
+
+router.get("/my-tasks", authMiddleware, async (req: any, res: any) => {
+  const userId = req.user.id;
+
+  try {
+    const createdProjects = await Project.findAll({
+      where: { createdBy: userId },
+      attributes: ["id"],
+    });
+    const createdProjectIds = createdProjects.map((p) => p.id);
+
+    const managedMemberships = await ProjectMembership.findAll({
+      where: { userId: userId, userRoleInProject: "manager" },
+      attributes: ["projectId"],
+    });
+    const managedProjectIds = managedMemberships.map((m) => m.projectId);
+
+    const allManagedProjectIds = [
+      ...new Set([...createdProjectIds, ...managedProjectIds]),
+    ];
+
+    // 3. Căutăm task-urile:
+    // Fie sunt asignate mie, FIE fac parte dintr-un proiect pe care îl manageriez
+    // Luăm toate taskurile care îndeplinesc una din condiții
+    const tasks = await Task.findAll(); 
+    
+    const relevantTasks = tasks.filter(task => {
+        const isAssignedToMe = Number(task.assignedTo) === Number(userId);
+        const isInManagedProject = allManagedProjectIds.includes(Number(task.projectId));
+        return isAssignedToMe || isInManagedProject;
+    });
+
+    const userFavorites = await FavoriteItem.findAll({
+      where: { userId: userId },
+      attributes: ["taskId"],
+    });
+    const favoriteTaskIds = new Set(userFavorites.map((f: any) => Number(f.taskId)));
+
+    const tasksWithData = await Promise.all(
+      relevantTasks.map(async (task) => {
+        const project = await Project.findByPk(task.projectId);
+        
+        let assignee = null;
+        if (task.assignedTo) {
+            assignee = await User.findByPk(task.assignedTo, {
+                attributes: ['firstName', 'lastName'] 
+            });
+        }
+
+        return {
+          ...task.toJSON(),
+          project: project ? project.toJSON() : null,
+          isFavorite: favoriteTaskIds.has(Number(task.id)),
+          assignee: assignee ? assignee.toJSON() : null 
+        };
+      })
+    );
+
+    res.status(200).json({ tasks: tasksWithData });
+  } catch (error: any) {
+    console.error("Eroare la preluarea taskurilor:", error);
+    res.status(500).json({ error: "Eroare server" });
+  }
+});
+
+//edit status task
+router.put("/:taskId", authMiddleware, async (req: any, res: any) => {
+    const { taskId } = req.params;
+    const { status } = req.body;
+    const userId = req.user.id;
+
+    try {
+        const task = await Task.findByPk(taskId);
+        if (!task) return res.status(404).json({ error: "Taskul nu există." });
+
+        const project = await Project.findByPk(task.projectId);
+        const isProjectCreator = project && Number(project.createdBy) === Number(userId);
+
+        const membership = await ProjectMembership.findOne({ where: { projectId: task.projectId, userId: userId } });
+
+        if (!isProjectCreator && !membership) {
+            return res.status(403).json({ error: "Nu ai permisiunea să actualizezi acest task." });
+        }
+
+        await task.update({ status });
+        res.status(200).json({ task });
+    } catch (error: any) {
+        console.error("Eroare update task:", error);
+        res.status(500).json({ error: "Eroare server" });
+    }
+});
+
+
+export default router;

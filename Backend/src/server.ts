@@ -7,6 +7,10 @@ import userRoutes from "./routes/userRoutes";
 import authRoutes from "./routes/authRoutes";
 import projectRoutes from "./routes/projectRoutes";
 import dotenv from "dotenv";
+import taskRoutes from "./routes/taskRoutes";
+import cookieParser from "cookie-parser";
+import favoriteRoutes from "./routes/favoriteRoutes";
+import adminRoutes from "./routes/adminRoutes";
 dotenv.config();
 
 const app = express();
@@ -33,13 +37,14 @@ const corsOptions = {
     );
   },
 
-  methods: ["GET", "POST", "DELETE", "PUT", "OPTIONS"],
+  methods: ["GET", "POST", "DELETE", "PUT", "PATCH", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"],
   exposedHeaders: ["Content-Disposition"],
   credentials: true,
 };
 
 app.use(cors(corsOptions));
+app.use(cookieParser());
 
 app.use(express.json({ limit: '20mb' }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
@@ -47,6 +52,9 @@ app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 app.use("/api/user", userRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/project", projectRoutes);
+app.use("/api/tasks", taskRoutes);
+app.use("/api/tasks/favorites", favoriteRoutes);
+app.use("/api/admin", adminRoutes);
 
 const serverPort = process.env.APP_PORT || 3000;
 
