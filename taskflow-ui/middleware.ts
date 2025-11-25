@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { parse } from "cookie";
 
-const AUTHENTICATED_PATHS_ONLY = ["/myaccount"];
+const AUTHENTICATED_PATHS_ONLY = ["/my-account", "new-project", "/my-projects", "/my-tasks"];
 const UNAUTHENTICATED_PATHS_ONLY = ["/login", "/register"];
 
 export function middleware(req: NextRequest) {
@@ -32,8 +32,10 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    "/myaccount/:path*",
-    "/download/:path*",
+    "/my-account/:path*",
+    "/new-project/:path*",
+    "/my-projects/:path*",
+    "/my-tasks/:path*",
     "/login",
     "/register",
     "/logout",
