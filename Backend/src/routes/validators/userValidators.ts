@@ -39,15 +39,18 @@ export const updateProfileValidatorMiddleware = [
     .trim()
     .isLength({ min: 3, max: 32 })
     .withMessage("Prenumele trebuie să aibă între 3 și 32 de caractere."),
+
   body("lastName")
     .optional()
     .isString()
     .trim()
     .isLength({ min: 3, max: 32 })
     .withMessage("Numele trebuie să aibă între 3 și 32 de caractere."),
-  body("email")
+  
+  /* body("email")
     .optional()
     .isEmail()
     .withMessage("Format email invalid.")
     .normalizeEmail(),
+  */
 ];
