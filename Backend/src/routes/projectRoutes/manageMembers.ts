@@ -21,33 +21,34 @@ router.post(
 
     const loggedInUserId = Number(req.user.id);
 
-    const { projectId, newUserId, newUserRole } = matchedData(req, {
+    // MODIFICARE: Se extrage 'newUserEmail' în loc de 'newUserId'
+    const { projectId, newUserEmail, newUserRole } = matchedData(req, {
       locations: ["body"],
     }) as {
       projectId: number;
-      newUserId: number;
+      newUserEmail: string; // Tipul a fost schimbat în string
       newUserRole?: "member" | "manager";
     };
 
     try {
-      // 1) Verifică dacă proiectul există
+      // 1) Verifică dacă proiectul există (Rămâne neschimbat)
       const project = await Project.findByPk(Number(projectId));
 
       if (!project) {
         return res.status(404).json({ error: "Proiectul nu există." });
       }
-      // 2) Verifică dacă utilizatorul logat este creatorul proiectului sau manager în proiect
+
+      // 2) Verifică permisiunile (Rămâne neschimbat)
       const isProjectCreator = Number(project.createdBy) === loggedInUserId;
-      
+
       const managerMembership = await ProjectMembership.findOne({
         where: {
           projectId,
           userId: loggedInUserId,
           userRoleInProject: "manager",
         },
-      });      
+      });
       const isProjectManager = managerMembership ? true : false;
-      //console.log("isProjectManager:", isProjectManager);
 
       if (!isProjectCreator && !isProjectManager) {
         return res.status(403).json({
@@ -56,16 +57,25 @@ router.post(
         });
       }
 
-      // 3. Verifică dacă utilizatorul pe care vrei să-l adaugi există
-      const userToAdd = await User.findByPk(newUserId);
+      // 3. MODIFICARE: Caută utilizatorul după email
+      const userToAdd = await User.findOne({
+        where: { email: newUserEmail },
+      });
 
       if (!userToAdd) {
-        return res.status(400).json({ error: "Utilizatorul nu există." });
+        // Schimbare mesaj pentru a reflecta că utilizatorul nu a fost găsit după email
+        return res
+          .status(400)
+          .json({ error: "Nu a fost găsit niciun utilizator cu acest email." });
       }
 
-      // 4. Verifică dacă utilizatorul este deja membru al proiectului
+      // Se extrage ID-ul utilizatorului găsit (crucial)
+      const newUserId = Number(userToAdd.id);
+
+      // 4. Verifică dacă utilizatorul este deja membru al proiectului (Folosește ID-ul găsit)
 
       if (newUserId === loggedInUserId && isProjectCreator) {
+        // Verificarea de autocreare este menținută, deși este mai mult un caz edge
         return res.status(400).json({
           error: "Creatorul proiectului este deja asociat cu acest proiect.",
         });
@@ -74,7 +84,7 @@ router.post(
       const existingMembership = await ProjectMembership.findOne({
         where: {
           projectId,
-          userId: newUserId,
+          userId: newUserId, // Folosește ID-ul găsit
         },
       });
 
@@ -84,10 +94,10 @@ router.post(
           .json({ error: "Utilizatorul este deja membru al proiectului." });
       }
 
-      // 5. Creează membership-ul în proiect (rol implicit: member)
+      // 5. Creează membership-ul în proiect (Folosește ID-ul găsit)
       await ProjectMembership.create({
         projectId: projectId,
-        userId: newUserId,
+        userId: newUserId, // Folosește ID-ul găsit
         userRoleInProject: newUserRole ? newUserRole : "member",
       });
 

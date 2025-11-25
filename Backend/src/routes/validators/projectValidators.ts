@@ -35,10 +35,10 @@ export const addMemberToProjectValidator = [
     .withMessage("projectId trebuie să fie un număr întreg pozitiv.")
     .toInt(),
 
-  body("newUserId")
-    .isInt({ min: 1 })
-    .withMessage("userId trebuie să fie un număr întreg pozitiv.")
-    .toInt(),
+  // MODIFICARE: Se înlocuiește 'newUserId' cu 'newUserEmail' și se adaugă validare de email
+  body("newUserEmail") 
+    .isEmail()
+    .withMessage("newUserEmail trebuie să fie un format de email valid."),
 
   body("newUserRole")
     .optional()
