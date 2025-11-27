@@ -271,7 +271,7 @@ const HomePage: NextPage = () => {
             <Alert variant="light" className="border">Nu ești încă asociat cu niciun proiect.</Alert>
           ) : (
             projects.slice(0, 3).map((project) => (
-              <Card key={project.id} className="mb-2 shadow-sm border-0" style={{ cursor: "pointer" }} onClick={() => router.push("/my-projects")}>
+              <Card key={project.id} className="mb-2 shadow-sm border-0" style={{ cursor: "pointer" }} onClick={() => router.push(`/projects/${project.id}`)}>
                 <Card.Body>
                   <div className="d-flex justify-content-between align-items-start mb-1">
                     <Card.Title className="h6 mb-0">{project.name}</Card.Title>
