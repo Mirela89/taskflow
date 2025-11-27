@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 
 import { useUser } from "@/contexts/UserContext";
 import { useSessionChecker } from "@/hooks/useSessionChecker";
+import Image from "next/image";
 
 export default function AppNavbar() {
   const router = useRouter();
@@ -23,7 +24,8 @@ export default function AppNavbar() {
     <>
       <Navbar bg="light" expand="lg">
         <Container>
-          <Navbar.Brand onClick={() => router.push("/")}>
+          <Navbar.Brand className="" onClick={() => router.push("/") } style={{ cursor: "pointer" }}>
+            <Image src={"/logo.png"} alt="" width={30} height={24} className="d-inline-block align-text-top mx-2" />
             TaskFlow
           </Navbar.Brand>
           <Navbar.Toggle aria-controls="main-navbar" />
