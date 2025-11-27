@@ -1,4 +1,4 @@
-import { body } from "express-validator";
+import { body , query} from "express-validator";
 
 export const addTaskValidator = [
   body("projectId")
@@ -41,4 +41,34 @@ export const assignTaskToMemberValidator = [
     .isInt({ min: 1 })
     .withMessage("memberId trebuie să fie un număr întreg pozitiv.")
     .toInt(),
+];
+
+const taskStatuses = [
+    "not_started",
+    "in_progress",
+    "stuck",
+    "in_testing",
+    "completed"
+];
+
+const taskPriorities = ["low", "medium", "high"];
+
+export const myTasksFilterValidator = [
+    query("status")
+    .optional()
+    .isIn(taskStatuses)
+    .withMessage(`Statusul trebuie să fie unul dintre: ${taskStatuses.join(", ")}`),
+
+    query("priority")
+    .optional()
+    .isIn(taskPriorities)
+    .withMessage(`Prioritatea trebuie să fie una dintre: ${taskPriorities.join(", ")}`),
+
+    query("isFavorite")
+    .optional()
+    .isBoolean({
+        loose: true
+    })
+    .withMessage("isFavorite trebuie să fie boolean")
+    .toBoolean(),
 ];

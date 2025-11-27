@@ -4,6 +4,7 @@ import { matchedData, validationResult } from "express-validator";
 import {
   addTaskValidator,
   assignTaskToMemberValidator,
+  myTasksFilterValidator
 } from "../validators/taskValidators";
 import authMiddleware from "../../middleware/authMiddleware";
 import { Project } from "../../models/projects.model";
@@ -189,7 +190,7 @@ router.post(
     }
   }
 );
-
+/*
 router.get("/my-tasks", authMiddleware, async (req: any, res: any) => {
   const userId = req.user.id;
 
@@ -257,7 +258,123 @@ router.get("/my-tasks", authMiddleware, async (req: any, res: any) => {
     res.status(500).json({ error: "Eroare server" });
   }
 });
+*/
+router.get("/my-tasks", authMiddleware, myTasksFilterValidator, async (req: any, res: any) => {
+    const userId = req.user.id;
 
+    // Validarea și extragerea filtrelor
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        return res.status(400).json({
+            errors: errors.array()
+        });
+    }
+
+    const {
+        status,
+        priority,
+        isFavorite
+    } = matchedData(req, {
+        locations: ["query"],
+        includeOptionals: true,
+    }) as {
+        status ? : string;
+        priority ? : 'low' | 'medium' | 'high';
+        isFavorite ? : boolean;
+    };
+
+    try {
+        // 1. Găsirea proiectelor create/manageriate
+        const createdProjects = await Project.findAll({
+            where: {
+                createdBy: userId
+            },
+            attributes: ["id"]
+        });
+        const createdProjectIds = createdProjects.map((p) => p.id);
+
+        const managedMemberships = await ProjectMembership.findAll({
+            where: {
+                userId: userId,
+                userRoleInProject: "manager"
+            },
+            attributes: ["projectId"],
+        });
+        const managedProjectIds = managedMemberships.map((m) => m.projectId);
+
+        const allManagedProjectIds = [
+            ...new Set([...createdProjectIds, ...managedProjectIds]),
+        ];
+
+        // 2. Preluarea TOATE task-urilor (Ineficient pentru DB mari, dar necesar pentru filtrarea în JS)
+        const tasks = await Task.findAll();
+
+        // 3. Filtrare în JavaScript (aplicând condiția de bază ȘI filtrele din query)
+        let relevantTasks = tasks.filter((task) => {
+            const isAssignedToMe = Number(task.assignedTo) === Number(userId);
+            const isInManagedProject = allManagedProjectIds.includes(
+                Number(task.projectId)
+            );
+
+            // Filtre Query (Status & Priority)
+            const matchesStatus = status ? task.status === status : true;
+            const matchesPriority = priority ? task.priority === priority : true;
+
+            // Condiția finală: (Asignat SAU Manageriat) ȘI (Status Match) ȘI (Priority Match)
+            return (isAssignedToMe || isInManagedProject) && matchesStatus && matchesPriority;
+        });
+
+        // 4. Preluarea Favoritelor
+        const userFavorites = await FavoriteItem.findAll({
+            where: {
+                userId: userId
+            },
+            attributes: ["taskId"],
+        });
+        const favoriteTaskIds = new Set(
+            userFavorites.map((f: any) => Number(f.taskId))
+        );
+
+        // 5. Filtrare finală după Favorite (dacă isFavorite a fost cerut)
+        if (isFavorite !== undefined) {
+            relevantTasks = relevantTasks.filter(task => {
+                const isTaskFavorite = favoriteTaskIds.has(Number(task.id));
+                // Returnează doar task-urile unde starea de favorit se potrivește cu filtrul (true/false)
+                return isFavorite === isTaskFavorite;
+            });
+        }
+
+        // 6. Asamblarea datelor (Preluarea Proiectului și Assignee-ului)
+        const tasksWithData = await Promise.all(
+            relevantTasks.map(async (task) => {
+                const project = await Project.findByPk(task.projectId);
+
+                let assignee = null;
+                if (task.assignedTo) {
+                    assignee = await User.findByPk(task.assignedTo, {
+                        attributes: ["firstName", "lastName"],
+                    });
+                }
+
+                return {
+                    ...task.toJSON(),
+                    project: project ? project.toJSON() : null,
+                    isFavorite: favoriteTaskIds.has(Number(task.id)),
+                    assignee: assignee ? assignee.toJSON() : null,
+                };
+            })
+        );
+
+        res.status(200).json({
+            tasks: tasksWithData
+        });
+    } catch (error: any) {
+        console.error("Eroare la preluarea taskurilor:", error);
+        res.status(500).json({
+            error: "Eroare server"
+        });
+    }
+});
 //edit status task
 router.put("/:taskId", authMiddleware, async (req: any, res: any) => {
   const { taskId } = req.params;
