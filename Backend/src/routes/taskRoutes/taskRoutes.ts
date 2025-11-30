@@ -13,6 +13,7 @@ import { Task } from "../../models/tasks.model";
 import { ProjectMembership } from "../../models/projectMemberships.model";
 import { FavoriteItem } from "../../models/favorites.model";
 import { User } from "../../models/users.model";
+import { Notification } from "../../models/notifications.model";  
 
 const router = express.Router();
 
@@ -100,7 +101,6 @@ router.post(
     }
   }
 );
-
 router.post(
   "/assign-task",
   authMiddleware,
@@ -112,7 +112,6 @@ router.post(
     }
 
     const loggedInUserId = Number(req.user.id);
-
     const { taskId, memberId } = matchedData(req, {
       locations: ["body"],
     }) as {
@@ -135,9 +134,7 @@ router.post(
           .json({ error: "Proiectul asociat task-ului nu există." });
       }
 
-      // 3) Verifică drepturile utilizatorului (creator sau manager în proiect)
-      const isProjectCreator = project.createdBy === loggedInUserId;
-
+      const isProjectCreator = Number(project.createdBy) === loggedInUserId;
       const managerMembership = await ProjectMembership.findOne({
         where: {
           projectId: project.id,
@@ -146,8 +143,7 @@ router.post(
         },
       });
 
-      const isProjectManager = managerMembership ? true : false;
-
+      const isProjectManager = !!managerMembership;
       if (!isProjectCreator && !isProjectManager) {
         return res.status(403).json({
           error:
@@ -180,8 +176,28 @@ router.post(
       task.assignedBy = loggedInUserId;
       await task.save();
 
+      // 7) Creează notificarea
+      const assignerDetails = await User.findByPk(loggedInUserId, {
+        attributes: ["firstName", "lastName"],
+      });
+
+      const assignerName = assignerDetails
+        ? `${assignerDetails.firstName} ${assignerDetails.lastName}`
+        : "Un Manager";
+
+      const notificationMessage = `Task-ul "${task.title}" din proiectul ${project.name} ți-a fost asignat de ${assignerName}.`;
+
+      await Notification.create({
+        userId: memberId,
+        message: notificationMessage,
+        notificationType: "task_assigned",
+        isRead: false,
+        readAt: null,
+      });
+
+      // 8) Răspuns
       return res.status(200).json({
-        message: "Task asignat cu succes.",
+        message: "Task asignat cu succes. Notificare trimisă noului Assignee.",
         task,
       });
     } catch (error) {
@@ -190,6 +206,7 @@ router.post(
     }
   }
 );
+
 /*
 router.get("/my-tasks", authMiddleware, async (req: any, res: any) => {
   const userId = req.user.id;

@@ -59,8 +59,7 @@ export class Notification extends Model<
 
   // readAt DATE
   @Attribute(DataTypes.DATE)
-  @NotNull
-  declare readAt: Date;
+  declare readAt: Date | null;
 
   declare createdAt: CreationOptional<Date>;
 }
