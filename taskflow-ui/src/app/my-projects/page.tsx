@@ -32,6 +32,13 @@ interface Project {
   userRoleInProject: ProjectRole;
 }
 
+interface ProjectMember {
+  userId: number;
+  firstName: string;
+  lastName: string;
+  userRoleInProject: "member" | "manager";
+}
+
 const MyProjectsPage: NextPage = () => {
   const { user, loading: userLoading } = useUser();
   const router = useRouter();
@@ -41,7 +48,7 @@ const MyProjectsPage: NextPage = () => {
 
   // ---- state pentru formularul de adăugare membru ----
   const [showAddMemberFor, setShowAddMemberFor] = useState<number | null>(null);
-  const [newUserEmail, setNewUserEmail] = useState<string>(""); 
+  const [newUserEmail, setNewUserEmail] = useState<string>("");
   const [newUserRole, setNewUserRole] = useState<"member" | "manager">("member");
   const [addMemberLoading, setAddMemberLoading] = useState(false);
   const [addMemberError, setAddMemberError] = useState<string | null>(null);
@@ -61,6 +68,9 @@ const MyProjectsPage: NextPage = () => {
   const [addTaskLoading, setAddTaskLoading] = useState(false);
   const [addTaskError, setAddTaskError] = useState<string | null>(null);
   const hasRedirected = useRef(false);
+  const [projectMembers, setProjectMembers] = useState<
+    Record<number, ProjectMember[]>
+  >({});
 
   useEffect(() => {
     if (userLoading) return;
@@ -115,10 +125,33 @@ const MyProjectsPage: NextPage = () => {
     return "High";
   };
 
+  // Încarcă membrii proiectului dacă nu i-am încărcat deja
+  const loadProjectMembers = async (projectId: number) => {
+    // dacă i-am mai încărcat, nu mai facem request
+    if (projectMembers[projectId]) return;
+
+    try {
+      const res = await axios.get<{
+        project: any;
+        members: ProjectMember[];
+        tasks: any[];
+      }>(`/project/${projectId}`);
+
+      setProjectMembers((prev) => ({
+        ...prev,
+        [projectId]: res.data.members,
+      }));
+    } catch (err: any) {
+      console.error("Eroare la preluarea membrilor proiectului:", err);
+      toast.error("Nu s-au putut încărca membrii proiectului.");
+    }
+  };
+
+
   // ---- Membri ----
   const handleOpenAddMember = (projectId: number) => {
     setShowAddMemberFor((current) => (current === projectId ? null : projectId));
-    setNewUserEmail("");    
+    setNewUserEmail("");
     setNewUserRole("member");
     setAddMemberError(null);
   };
@@ -162,8 +195,10 @@ const MyProjectsPage: NextPage = () => {
   };
 
   // ---- Taskuri ----
-  const handleOpenAddTask = (projectId: number) => {
+  const handleOpenAddTask = async (projectId: number) => {
+    // dacă apăsăm a doua oară, închidem formularul
     setShowAddTaskFor((current) => (current === projectId ? null : projectId));
+
     setTaskTitle("");
     setTaskDescription("");
     setTaskStatus("not_started");
@@ -171,7 +206,11 @@ const MyProjectsPage: NextPage = () => {
     setTaskDueDate("");
     setTaskAssignedTo("");
     setAddTaskError(null);
+
+    // încărcăm membrii pentru acest proiect (dacă nu sunt deja)
+    await loadProjectMembers(projectId);
   };
+
 
 
   const handleAddTask = async (projectId: number) => {
@@ -491,17 +530,24 @@ const MyProjectsPage: NextPage = () => {
                             controlId={`taskAssignedTo-${project.id}`}
                           >
                             <Form.Label className="mb-1">
-                              ID utilizator responsabil (opțional)
+                              Membru responsabil (opțional)
                             </Form.Label>
-                            <Form.Control
-                              type="number"
-                              min={1}
+
+                            <Form.Select
                               value={taskAssignedTo}
                               onChange={(e) => setTaskAssignedTo(e.target.value)}
-                              placeholder="Ex: 3"
-                            />
+                            >
+                              <option value="">Neasignat</option>
+
+                              {(projectMembers[project.id] || []).map((member) => (
+                                <option key={member.userId} value={member.userId.toString()}>
+                                  {member.firstName} {member.lastName}
+                                </option>
+                              ))}
+                            </Form.Select>
+
                             <Form.Text className="text-muted">
-                              Lasă gol dacă nu vrei să asignezi taskul încă.
+                              Lasă „Neasignat” dacă nu vrei să atribui încă taskul.
                             </Form.Text>
                           </Form.Group>
 
