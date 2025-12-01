@@ -41,7 +41,7 @@ const MyProjectsPage: NextPage = () => {
 
   // ---- state pentru formularul de adăugare membru ----
   const [showAddMemberFor, setShowAddMemberFor] = useState<number | null>(null);
-  const [newUserId, setNewUserId] = useState<string>("");
+  const [newUserEmail, setNewUserEmail] = useState<string>(""); 
   const [newUserRole, setNewUserRole] = useState<"member" | "manager">("member");
   const [addMemberLoading, setAddMemberLoading] = useState(false);
   const [addMemberError, setAddMemberError] = useState<string | null>(null);
@@ -118,7 +118,7 @@ const MyProjectsPage: NextPage = () => {
   // ---- Membri ----
   const handleOpenAddMember = (projectId: number) => {
     setShowAddMemberFor((current) => (current === projectId ? null : projectId));
-    setNewUserId("");
+    setNewUserEmail("");    
     setNewUserRole("member");
     setAddMemberError(null);
   };
@@ -126,9 +126,15 @@ const MyProjectsPage: NextPage = () => {
   const handleAddMember = async (projectId: number) => {
     setAddMemberError(null);
 
-    const parsedId = Number(newUserId);
-    if (!parsedId || parsedId <= 0 || !Number.isInteger(parsedId)) {
-      setAddMemberError("ID utilizator trebuie să fie un număr întreg pozitiv.");
+    // validare minimală pentru email
+    if (!newUserEmail.trim()) {
+      setAddMemberError("Adresa de email este obligatorie.");
+      return;
+    }
+
+    // (opțional) o validare foarte simplă de formă
+    if (!newUserEmail.includes("@")) {
+      setAddMemberError("Te rog introdu o adresă de email validă.");
       return;
     }
 
@@ -136,13 +142,13 @@ const MyProjectsPage: NextPage = () => {
       setAddMemberLoading(true);
       await axios.post("/project/add-member", {
         projectId,
-        newUserId: parsedId,
-        newUserRole: newUserRole,
+        newUserEmail,
+        newUserRole,
       });
 
       toast.success("Membru adăugat cu succes.");
       setShowAddMemberFor(null);
-      setNewUserId("");
+      setNewUserEmail("");
       setNewUserRole("member");
     } catch (err: any) {
       const msg =
@@ -335,17 +341,16 @@ const MyProjectsPage: NextPage = () => {
 
                           <Form.Group
                             className="mb-2"
-                            controlId={`userId-${project.id}`}
+                            controlId={`userEmail-${project.id}`}
                           >
                             <Form.Label className="mb-1">
-                              ID utilizator
+                              Email utilizator
                             </Form.Label>
                             <Form.Control
-                              type="number"
-                              min={1}
-                              value={newUserId}
-                              onChange={(e) => setNewUserId(e.target.value)}
-                              placeholder="Ex: 3"
+                              type="email"
+                              value={newUserEmail}
+                              onChange={(e) => setNewUserEmail(e.target.value)}
+                              placeholder="exemplu@domeniu.com"
                             />
                           </Form.Group>
 
