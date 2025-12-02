@@ -101,7 +101,7 @@ export default function ProjectDetails() {
     const [sortBy, setSortBy] = useState<"deadline" | "priority">("deadline");
     const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
     const [statusFilter, setStatusFilter] = useState<
-        "all" | "not_started" | "in_progress" | "blocked" | "in_testing" | "done"
+        "all" | "not_started" | "in_progress" | "stuck" | "in_testing" | "completed"
     >("all");
 
 
@@ -113,9 +113,9 @@ export default function ProjectDetails() {
         { value: "all", label: "Toate" },
         { value: "not_started", label: "Not started" },
         { value: "in_progress", label: "In progress" },
-        { value: "blocked", label: "Stuck" },
+        { value: "stuck", label: "Stuck" },
         { value: "in_testing", label: "In testing" },
-        { value: "done", label: "Done" },
+        { value: "completed", label: "Done" },
     ] as const;
 
 
@@ -197,9 +197,9 @@ export default function ProjectDetails() {
                 <Button
                     variant="link"
                     className="px-0 mb-3 text-decoration-none"
-                    onClick={() => router.push("/my-projects")}
+                    onClick={() => router.back()}
                 >
-                    &larr; Înapoi la proiectele mele
+                    &larr; Înapoi
                 </Button>
 
                 {/* CARD PROIECT */}
