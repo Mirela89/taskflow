@@ -229,6 +229,15 @@ const MyTasksPage: NextPage = () => {
 
   return (
     <Container className="py-4">
+      <div className="mb-3">
+        <Button
+            variant="link"
+            className="px-0 mb-3 text-decoration-none"
+            onClick={() => router.back()}
+      >
+            &larr; Înapoi
+        </Button>
+      </div>
       <Row className="mb-4">
         <Col>
           <h2>Task-urile mele & ale Echipei</h2>

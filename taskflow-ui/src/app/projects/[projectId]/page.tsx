@@ -82,14 +82,17 @@ const statusVariant = (s: string) => {
             return "secondary";
         case "in_progress":
             return "primary";
-        case "done":
+        case "stuck":
+            return "danger"; 
+        case "in_testing":
+            return "warning"; 
         case "completed":
+        case "finished": 
             return "success";
         default:
-            return "dark";
+            return "secondary";
     }
 };
-
 
 export default function ProjectDetails() {
     const { projectId } = useParams();
@@ -111,11 +114,11 @@ export default function ProjectDetails() {
 
     const STATUS_FILTER_OPTIONS = [
         { value: "all", label: "Toate" },
-        { value: "not_started", label: "Not started" },
-        { value: "in_progress", label: "In progress" },
-        { value: "stuck", label: "Stuck" },
-        { value: "in_testing", label: "In testing" },
-        { value: "completed", label: "Done" },
+        { value: "not_started", label: "Neînceput" },
+        { value: "in_progress", label: "În lucru" },
+        { value: "stuck", label: "Blocat" }, 
+        { value: "in_testing", label: "În testare" },
+        { value: "completed", label: "Finalizat" }, 
     ] as const;
 
 
