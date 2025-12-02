@@ -19,6 +19,16 @@ import {
   Modal,
 } from "react-bootstrap";
 
+// Importuri Icons
+import { 
+  FaStar, 
+  FaRegStar, 
+  FaRegStickyNote, 
+  FaUser, 
+  FaCalendarAlt, 
+  FaClock 
+} from "react-icons/fa";
+
 import { useUser } from "../../contexts/UserContext";
 import { toast } from "react-toastify";
 
@@ -79,8 +89,6 @@ const MyTasksPage: NextPage = () => {
     if (userLoading) return;
 
     if (!user) {
-      // Inlocuim toast cu console.log pt siguranta in previzualizare, 
-      // dar in aplicatia ta va merge toast-ul daca ai Container-ul pus in layout
       console.log("Trebuie să fii autentificat.");
       router.replace("/login");
       return;
@@ -103,7 +111,7 @@ const MyTasksPage: NextPage = () => {
     fetchTasks();
   }, [user, userLoading, router]);
 
-  // --- LOGICA COMENTARII --- pentru viitor
+  // --- LOGICA NOTITE PENTRU VIITOR ---
   const handleOpenComments = async (task: Task) => {
     setActiveTaskForComments(task);
     setShowCommentsModal(true);
@@ -136,7 +144,6 @@ const MyTasksPage: NextPage = () => {
     }
   };
 
-  // --- LOGICA FAVORITE ---
   const handleToggleFavorite = async (task: Task) => {
     if (togglingFavoriteId === task.id) return; 
 
@@ -144,10 +151,10 @@ const MyTasksPage: NextPage = () => {
       setTogglingFavoriteId(task.id);
       
       if (task.isFavorite) {
-        await axios.delete(`/favorites/${task.id}`); // de testat
-        toast.success("Task eliminat de la favorite.");
+        await axios.delete(`/tasks/favorites/${task.id}`);
+        toast.info("Task eliminat de la favorite.");
       } else {
-        await axios.post(`/favorites/add`, { taskId: task.id }); // de testat
+        await axios.post(`/tasks/favorites/add`, { taskId: task.id });
         toast.success("Task adăugat la favorite!");
       }
 
@@ -158,13 +165,12 @@ const MyTasksPage: NextPage = () => {
       );
     } catch (err: any) {
       console.error(err);
-      toast.error("Nu s-a putut actualiza starea de favorit.");
+      toast.error(err.response?.data?.message || "Nu s-a putut actualiza starea de favorit.");
     } finally {
       setTogglingFavoriteId(null);
     }
   };
 
-  // --- LOGICA STATUS ---
   const handleStatusChange = async (taskId: number, newStatus: string) => {
     try {
       setUpdatingTaskId(taskId);
@@ -246,21 +252,30 @@ const MyTasksPage: NextPage = () => {
               >
                 <Card.Header className="d-flex justify-content-between align-items-center bg-white">
                     <div className="d-flex align-items-center gap-2">
-                        <i 
-                            className={`bi ${task.isFavorite ? 'bi-star-fill text-warning' : 'bi-star text-muted'} me-1 fs-5`}
-                            style={{ cursor: 'pointer' }}
-                            onClick={() => handleToggleFavorite(task)}
-                            title={task.isFavorite ? "Elimină de la favorite" : "Adaugă la favorite"}
-                        ></i>
+                        {/* --- BUTON FAVORITE --- */}
+                        <div 
+                           onClick={() => handleToggleFavorite(task)}
+                           style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                           title={task.isFavorite ? "Elimină de la favorite" : "Adaugă la favorite"}
+                        >
+                            {togglingFavoriteId === task.id ? (
+                                <Spinner animation="border" size="sm" variant="warning" className="me-1" />
+                            ) : task.isFavorite ? (
+                                <FaStar className="text-warning fs-5 me-1" />
+                            ) : (
+                                <FaRegStar className="text-muted fs-5 me-1" />
+                            )}
+                        </div>
                         
+                        {/* --- BUTON NOTIȚE --- */}
                         <Button 
                           variant="light" 
                           size="sm" 
-                          className="p-1 border-0 text-muted"
+                          className="p-1 border-0 text-muted d-flex align-items-center"
                           onClick={() => handleOpenComments(task)}
                           title="Vezi/Adaugă notițe"
                         >
-                          📝
+                          <FaRegStickyNote className="fs-6" />
                         </Button>
 
                         <small className="text-muted fw-bold ms-1 text-truncate" style={{maxWidth: '150px'}}>
@@ -273,27 +288,28 @@ const MyTasksPage: NextPage = () => {
                 <Card.Body>
                   <div className="d-flex justify-content-between align-items-start">
                     <Card.Title>{task.title}</Card.Title>
-                    {togglingFavoriteId === task.id && <Spinner size="sm" animation="grow" variant="warning" />}
                   </div>
 
                   <Card.Text className="text-muted small mb-3">
                     {task.description || "Fără descriere"}
                   </Card.Text>
 
-                  {/* --- AICI AFISAM MEMBRUL ASIGNAT --- pentru viitor când o să fie pe roluri */}
-                  <div className="mb-2 small text-primary fw-bold">
-                    👤 {task.assignee ? `${task.assignee.firstName} ${task.assignee.lastName}` : "Nenasignat"}
+                  <div className="mb-2 small text-primary fw-bold d-flex align-items-center">
+                    <FaUser className="me-2" /> 
+                    {task.assignee ? `${task.assignee.firstName} ${task.assignee.lastName}` : "Nenasignat"}
                   </div>
 
                   {task.dueDate && (
-                    <div className="mb-2 small text-danger">
-                      <i className="bi bi-calendar"></i> Deadline: {new Date(task.dueDate).toLocaleDateString()}
+                    <div className="mb-2 small text-danger d-flex align-items-center">
+                      <FaCalendarAlt className="me-2" /> 
+                      Deadline: {new Date(task.dueDate).toLocaleDateString()}
                     </div>
                   )}
 
                   {task.updatedAt && (
-                    <div className="mb-3 small text-muted">
-                      <i className="bi bi-clock-history"></i> Actualizat: {new Date(task.updatedAt).toLocaleString()}
+                    <div className="mb-3 small text-muted d-flex align-items-center">
+                      <FaClock className="me-2" /> 
+                      Actualizat: {new Date(task.updatedAt).toLocaleString()}
                     </div>
                   )}
 
@@ -332,7 +348,7 @@ const MyTasksPage: NextPage = () => {
         </Row>
       )}
 
-      {/* --- MODAL PENTRU NOTIȚE --- */}
+      {/* MODAL NOTIȚE */}
       <Modal show={showCommentsModal} onHide={() => setShowCommentsModal(false)} centered>
         <Modal.Header closeButton>
           <Modal.Title>Notițe: {activeTaskForComments?.title}</Modal.Title>

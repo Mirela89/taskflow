@@ -34,7 +34,7 @@ type TaskStatus =
   | "in_progress"
   | "stuck"
   | "in_testing"
-  | "finished";
+  | "completed";
 
 interface Task {
   id: number;
@@ -98,7 +98,7 @@ const HomePage: NextPage = () => {
     { label: "În lucru", count: countByStatus("in_progress"), variant: "primary", icon: "🔵" },
     { label: "Blocat", count: countByStatus("stuck"), variant: "danger", icon: "🔴" },
     { label: "În testare", count: countByStatus("in_testing"), variant: "warning", icon: "🟡" },
-    { label: "Finalizat", count: countByStatus("finished"), variant: "success", icon: "🟢" },
+    { label: "Finalizat", count: countByStatus("completed"), variant: "success", icon: "🟢" },
   ];
 
   const getStatusVariant = (status: TaskStatus) => {
@@ -107,7 +107,7 @@ const HomePage: NextPage = () => {
       case "in_progress": return "primary";
       case "stuck": return "danger";
       case "in_testing": return "warning";
-      case "finished": return "success";
+      case "completed": return "success";
       default: return "secondary";
     }
   };
@@ -118,7 +118,7 @@ const HomePage: NextPage = () => {
       case "in_progress": return "În lucru";
       case "stuck": return "Blocat";
       case "in_testing": return "În testare";
-      case "finished": return "Finalizat";
+      case "completed": return "Finalizat";
       default: return status;
     }
   };
