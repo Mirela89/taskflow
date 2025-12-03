@@ -20,25 +20,26 @@ export default function AppNavbar() {
 
   useSessionChecker();
 
+  const homeHref = user?.role === "admin" ? "/admin" : "/";
+
   return (
     <>
       <Navbar bg="light" expand="lg">
         <Container>
-          <Navbar.Brand className="" onClick={() => router.push("/") } style={{ cursor: "pointer" }}>
+          <Navbar.Brand className="" onClick={() => router.push(homeHref) } style={{ cursor: "pointer" }}>
             <Image src={"/logo.png"} alt="" width={30} height={24} className="d-inline-block align-text-top mx-2" />
             TaskFlow
           </Navbar.Brand>
           <Navbar.Toggle aria-controls="main-navbar" />
           <Navbar.Collapse id="main-navbar">
-            <Nav className="me-auto">
+            {user && user?.role !== "admin" && (
+              <Nav className="me-auto">
               <Nav.Link onClick={() => router.push("/my-projects")}>
                 Proiecte
               </Nav.Link>
-              {/* <Nav.Link onClick={() => router.push("/new-project")}>
-                Creare proiect
-              </Nav.Link> */}
             </Nav>
-
+            )}
+            
             <Nav className="ms-auto align-items-center">
               {loading && (
                 <>

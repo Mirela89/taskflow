@@ -60,6 +60,10 @@ const HomePage: NextPage = () => {
   useEffect(() => {
     if (userLoading) return;
 
+    if (user?.role === "admin") {
+      router.replace("/admin");
+    }
+
     if (!user) {
       setLoadingData(false);
       return;
@@ -87,6 +91,10 @@ const HomePage: NextPage = () => {
 
     fetchData();
   }, [user, userLoading]);
+
+  if (userLoading || user?.role === "admin") {
+    return null;
+  }
 
   const isLoading = userLoading || loadingData;
 

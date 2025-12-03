@@ -22,6 +22,11 @@ interface LoginData {
   password: string;
 }
 
+interface LightProfileResponse {
+  firstName: string;
+  role: "admin" | "manager" | "user";
+}
+
 export default function LoginPage() {
   const { refreshUser } = useUser();
   const router = useRouter();
@@ -50,14 +55,25 @@ export default function LoginPage() {
     setGlobalError(null);
 
     try {
-      await axios.post(
-        "/auth/login",
-        { email: values.email, password: values.password },
+      await axios.post("/auth/login", { 
+        email: values.email, 
+        password: values.password
+      });
+
+      const profileRes = await axios.get<LightProfileResponse>(
+        "/user/light-profile-data"
       );
+      const role = profileRes.data.role;
+
+      // redirect in functie de rol
+      if (role === "admin") {
+        router.push("/admin");
+      } else {
+        router.push("/");
+      }
 
       await refreshUser();
-
-      router.push("/");
+      
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } catch (err: any) {
       const response = err.response;
