@@ -3,6 +3,6 @@ import manageUserRoutes from "./manageUserRoutes";
 
 const router = express.Router();
 
-router.use("/user", manageUserRoutes);
+router.use("/", manageUserRoutes);
 
 export default router;
