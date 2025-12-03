@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { NextPage } from "next";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/contexts/UserContext";
 import axios from "@/lib/axios";
@@ -9,27 +8,46 @@ import {
     Container,
     Row,
     Col,
-    Form,
-    Button,
-    Alert,
     Spinner,
+    Alert,
+    ListGroup,
+    Button,
+    Badge,
     Card,
+    Form,
 } from "react-bootstrap";
 import { toast } from "react-toastify";
 
-const AdminUsersPage: NextPage = () => {
+type UserRole = "admin" | "manager" | "user";
+
+interface AdminListUser {
+    id: number;
+    email: string;
+    firstName: string;
+    lastName: string;
+    userRole: UserRole;
+    isActive: boolean;
+    isConfirmed?: boolean;
+    createdAt?: string;
+    updatedAt?: string;
+}
+
+export default function AdminUsersPage() {
     const { user, loading: userLoading } = useUser();
     const router = useRouter();
 
-    // ID-ul de utilizator pe care vrem să-l administrăm
-    const [userIdInput, setUserIdInput] = useState<string>("");
+    const [users, setUsers] = useState<AdminListUser[]>([]);
+    const [loadingUsers, setLoadingUsers] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
-    // state pentru erori / loading locale
     const [actionError, setActionError] = useState<string | null>(null);
-    const [deactivateLoading, setDeactivateLoading] = useState(false);
-    const [deleteLoading, setDeleteLoading] = useState(false);
+    const [actionLoadingEmail, setActionLoadingEmail] = useState<string | null>(null);
+    const [actionType, setActionType] = useState<"deactivate" | "delete" | null>(null);
 
-    // Protecție: doar admin-ul are voie pe pagina asta
+    const [roleChangeLoadingEmail, setRoleChangeLoadingEmail] = useState<string | null>(null);
+    const [roleChangeError, setRoleChangeError] = useState<string | null>(null);
+
+    // Protecție: doar admin are voie aici
     useEffect(() => {
         if (userLoading) return;
 
@@ -44,7 +62,29 @@ const AdminUsersPage: NextPage = () => {
         }
     }, [user, userLoading, router]);
 
-    // Dacă încă se încarcă user-ul sau urmează redirect, afișăm loader
+    // Fetch users din backend
+    useEffect(() => {
+        if (!user || user.role !== "admin") return;
+
+        const fetchUsers = async () => {
+            try {
+                setLoadingUsers(true);
+                const res = await axios.get<{ users: AdminListUser[] }>("/admin/users");
+                setUsers(res.data.users);
+            } catch (err: any) {
+                const msg =
+                    err.response?.data?.error ||
+                    "A apărut o eroare la preluarea listei de utilizatori.";
+                setError(msg);
+            } finally {
+                setLoadingUsers(false);
+            }
+        };
+
+        fetchUsers();
+    }, [user]);
+
+    // Loader global
     if (userLoading || !user || user.role !== "admin") {
         return (
             <Container className="py-5 text-center">
@@ -53,26 +93,58 @@ const AdminUsersPage: NextPage = () => {
         );
     }
 
-    const parseUserId = (): number | null => {
-        const num = Number(userIdInput);
-        if (!num || num <= 0 || !Number.isInteger(num)) {
-            setActionError("Te rog introdu un ID de utilizator valid (număr întreg pozitiv).");
-            return null;
-        }
-        return num;
-    };
+    // Grupare utilizatori după prima literă a prenumelui
+    const groupedUsers = useMemo(() => {
+        const groups: Record<string, AdminListUser[]> = {};
 
-    const handleDeactivate = async () => {
+        users.forEach((u) => {
+            const firstLetter = u.firstName?.[0]?.toUpperCase() ?? "#";
+            const key = /[A-ZĂÂÎȘȚ]/i.test(firstLetter) ? firstLetter : "#";
+
+            if (!groups[key]) {
+                groups[key] = [];
+            }
+            groups[key].push(u);
+        });
+
+        // sortăm utilizatorii în interiorul fiecărei grupe
+        Object.keys(groups).forEach((letter) => {
+            groups[letter].sort((a, b) => {
+                const nameA = `${a.firstName} ${a.lastName}`.toLowerCase();
+                const nameB = `${b.firstName} ${b.lastName}`.toLowerCase();
+                return nameA.localeCompare(nameB);
+            });
+        });
+
+        return groups;
+    }, [users]);
+
+    // literele în ordine alfabetică
+    const sortedLetters = useMemo(() => {
+        return Object.keys(groupedUsers).sort((a, b) => {
+            if (a === "#") return 1;
+            if (b === "#") return -1;
+            return a.localeCompare(b);
+        });
+    }, [groupedUsers]);
+
+    const handleDeactivate = async (email: string) => {
         setActionError(null);
-        const userId = parseUserId();
-        if (!userId) return;
+        setActionLoadingEmail(email);
+        setActionType("deactivate");
 
         try {
-            setDeactivateLoading(true);
+            await axios.patch("/admin/deactivate-user", {
+                targetEmail: email,
+            });
 
-            await axios.patch(`/admin/user/${userId}/deactivate`);
+            toast.success(`Utilizatorul ${email} a fost dezactivat.`);
 
-            toast.success("Utilizatorul a fost dezactivat.");
+            setUsers((prev) =>
+                prev.map((u) =>
+                    u.email === email ? { ...u, isActive: false } : u
+                )
+            );
         } catch (err: any) {
             const msg =
                 err.response?.data?.error ||
@@ -80,42 +152,89 @@ const AdminUsersPage: NextPage = () => {
                 "A apărut o eroare la dezactivarea utilizatorului.";
             setActionError(msg);
         } finally {
-            setDeactivateLoading(false);
+            setActionLoadingEmail(null);
+            setActionType(null);
         }
     };
 
-    const handleDelete = async () => {
+    const handleDelete = async (email: string) => {
         setActionError(null);
-        const userId = parseUserId();
-        if (!userId) return;
 
-        // mică confirmare de siguranță
         const confirmDelete = window.confirm(
-            `Ești sigur că vrei să ștergi definitiv utilizatorul cu ID ${userId}?`
+            `Sigur vrei să ștergi definitiv utilizatorul ${email}?`
         );
         if (!confirmDelete) return;
 
+        setActionLoadingEmail(email);
+        setActionType("delete");
+
         try {
-            setDeleteLoading(true);
+            await axios.delete("/admin/delete-user", {
+                data: { targetEmail: email },
+            });
 
-            await axios.delete(`/admin/user/${userId}/delete`);
+            toast.success(`Utilizatorul ${email} a fost șters.`);
 
-            toast.success("Utilizatorul a fost șters.");
-            setUserIdInput("");
+            setUsers((prev) => prev.filter((u) => u.email !== email));
         } catch (err: any) {
-            console.log(err.response?.status, err.response?.data);
             const msg =
                 err.response?.data?.error ||
                 err.response?.data?.errors?.[0]?.msg ||
                 "A apărut o eroare la ștergerea utilizatorului.";
             setActionError(msg);
         } finally {
-            setDeleteLoading(false);
+            setActionLoadingEmail(null);
+            setActionType(null);
         }
     };
 
+    const formatRole = (role: AdminListUser["userRole"]) => {
+        if (role === "admin") return "Admin";
+        if (role === "manager") return "Manager";
+        return "User";
+    };
+
+    const handleChangeRole = async (email: string, newRole: UserRole) => {
+        setRoleChangeError(null);
+        setRoleChangeLoadingEmail(email);
+
+        try {
+            await axios.patch("/admin/userRole", {
+                targetEmail: email,
+                newRole,
+            });
+
+            setUsers((prev) =>
+                prev.map((u) =>
+                    u.email === email ? { ...u, userRole: newRole } : u
+                )
+            );
+            toast.success(`Rolul utilizatorului ${email} a fost schimbat în ${formatRole(newRole)}.`);
+        } catch (err: any) {
+            const msg =
+                err.response?.data?.error ||
+                err.response?.data?.errors?.[0]?.msg ||
+                "A apărut o eroare la schimbarea rolului.";
+            setRoleChangeError(msg);
+        } finally {
+            setRoleChangeLoadingEmail(null);
+        }
+    };
+
+    const totalUsers = users.length;
+    const activeUsers = users.filter((u) => u.isActive).length;
+    const inactiveUsers = totalUsers - activeUsers;
+
+    const getInitials = (firstName: string, lastName: string) => {
+        const f = firstName?.[0] ?? "";
+        const l = lastName?.[0] ?? "";
+        return (f + l).toUpperCase();
+    };
+
+    const currentUserEmail = user?.email;
+
     return (
-        <Container className="py-4">
+        <Container className="py-4 admin-users-page">
             <Button
                 variant="link"
                 className="px-0 mb-3 text-decoration-none"
@@ -123,68 +242,193 @@ const AdminUsersPage: NextPage = () => {
             >
                 &larr; Înapoi
             </Button>
-            <Row className="mb-3">
+            
+            {/* Header + statistici */}
+            <Row className="mb-4">
                 <Col>
-                    <h2>Administrare utilizatori</h2>
-                    <p className="text-muted mb-0">
-                        De aici poți <strong>dezactiva</strong> sau <strong>șterge</strong> utilizatori după ID.
-                    </p>
+                    <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                        <div>
+                            <h2 className="mb-1">Administrare utilizatori</h2>
+                            <p className="text-muted mb-0">
+                                Gestionează ușor rolurile, statusul și conturile utilizatorilor din platformă.
+                            </p>
+                        </div>
+                        <div className="d-flex flex-wrap gap-2">
+                            <Badge bg="primary" className="admin-stat-badge">
+                                Total: {totalUsers}
+                            </Badge>
+                            <Badge bg="success" className="admin-stat-badge">
+                                Activi: {activeUsers}
+                            </Badge>
+                            <Badge bg="secondary" className="admin-stat-badge">
+                                Inactivi: {inactiveUsers}
+                            </Badge>
+                        </div>
+                    </div>
                 </Col>
             </Row>
 
-            <Row>
-                <Col md={6}>
-                    <Card>
-                        <Card.Body>
-                            <Card.Title>Acțiuni rapide asupra unui utilizator</Card.Title>
-                            <Card.Text>
-                                Introdu ID-ul unui utilizator și aplică una dintre acțiunile de mai jos.
-                            </Card.Text>
+            {error && (
+                <Row className="mb-3">
+                    <Col>
+                        <Alert variant="danger" onClose={() => setError(null)} dismissible>
+                            {error}
+                        </Alert>
+                    </Col>
+                </Row>
+            )}
 
-                            {actionError && (
-                                <Alert
-                                    variant="danger"
-                                    onClose={() => setActionError(null)}
-                                    dismissible
-                                >
-                                    {actionError}
-                                </Alert>
-                            )}
+            {actionError && (
+                <Row className="mb-3">
+                    <Col>
+                        <Alert
+                            variant="warning"
+                            onClose={() => setActionError(null)}
+                            dismissible
+                        >
+                            {actionError}
+                        </Alert>
+                    </Col>
+                </Row>
+            )}
 
-                            <Form.Group className="mb-3" controlId="userIdInput">
-                                <Form.Label>ID utilizator</Form.Label>
-                                <Form.Control
-                                    type="number"
-                                    min={1}
-                                    value={userIdInput}
-                                    onChange={(e) => setUserIdInput(e.target.value)}
-                                    placeholder="Ex: 5"
-                                />
-                            </Form.Group>
+            {roleChangeError && (
+                <Row className="mb-3">
+                    <Col>
+                        <Alert
+                            variant="warning"
+                            onClose={() => setRoleChangeError(null)}
+                            dismissible
+                        >
+                            {roleChangeError}
+                        </Alert>
+                    </Col>
+                </Row>
+            )}
 
-                            <div className="d-flex gap-2">
-                                <Button
-                                    variant="warning"
-                                    onClick={handleDeactivate}
-                                    disabled={deactivateLoading || deleteLoading}
-                                >
-                                    {deactivateLoading ? "Se dezactivează..." : "Dezactivează utilizator"}
-                                </Button>
+            {loadingUsers ? (
+                <Row>
+                    <Col className="text-center py-5">
+                        <Spinner animation="border" role="status" />
+                    </Col>
+                </Row>
+            ) : users.length === 0 ? (
+                <Row>
+                    <Col>
+                        <Card className="shadow-sm">
+                            <Card.Body className="text-center py-5">
+                                <h5 className="mb-2">Nu există utilizatori în sistem.</h5>
+                                <p className="text-muted mb-0">
+                                    În momentul în care utilizatorii se vor înregistra, vor apărea aici.
+                                </p>
+                            </Card.Body>
+                        </Card>
+                    </Col>
+                </Row>
+            ) : (
+                <Row>
+                    <Col>
+                        {sortedLetters.map((letter) => (
+                            <Card className="mb-3 shadow-sm border-0 admin-letter-card" key={letter}>
+                                <Card.Header className="admin-letter-header d-flex justify-content-between align-items-center">
+                                    <div className="d-flex align-items-center gap-2">
+                                        <span className="admin-letter-circle">
+                                            {letter === "#" ? "?" : letter}
+                                        </span>
+                                        <strong>
+                                            {letter === "#" ? "Altele" : `Litera „${letter}”`}
+                                        </strong>
+                                    </div>
+                                    <Badge bg="light" text="dark">
+                                        {groupedUsers[letter].length} utilizator
+                                        {groupedUsers[letter].length > 1 ? "i" : ""}
+                                    </Badge>
+                                </Card.Header>
 
-                                <Button
-                                    variant="danger"
-                                    onClick={handleDelete}
-                                    disabled={deleteLoading || deactivateLoading}
-                                >
-                                    {deleteLoading ? "Se șterge..." : "Șterge utilizator"}
-                                </Button>
-                            </div>
-                        </Card.Body>
-                    </Card>
-                </Col>
-            </Row>
+                                <ListGroup variant="flush">
+                                    {groupedUsers[letter].map((u) => {
+                                        const isLoadingThis = actionLoadingEmail === u.email;
+                                        const isCurrentAdmin = u.email === currentUserEmail;
+
+                                        return (
+                                            <ListGroup.Item
+                                                key={u.id}
+                                                className="d-flex justify-content-between align-items-start flex-wrap admin-user-item"
+                                            >
+                                                {/* STÂNGA: Avatar + info */}
+                                                <div className="d-flex align-items-start flex-grow-1">
+                                                    <div className="admin-user-avatar rounded-circle d-flex align-items-center justify-content-center me-3">
+                                                        <span>{getInitials(u.firstName, u.lastName)}</span>
+                                                    </div>
+
+                                                    <div className="d-flex flex-column">
+                                                        <span className="admin-user-name">
+                                                            {u.firstName} {u.lastName}
+                                                        </span>
+                                                        <span className="text-muted small">{u.email}</span>
+
+                                                        <div className="mt-2 d-flex flex-wrap gap-2">
+                                                            <Badge bg="secondary">Rol: {formatRole(u.userRole)}</Badge>
+                                                            <Badge bg={u.isActive ? "success" : "danger"}>
+                                                                {u.isActive ? "Activ" : "Dezactivat"}
+                                                            </Badge>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+
+                                                {/* DREAPTA: Schimbă rol + butoane */}
+                                                {!isCurrentAdmin && (
+                                                    <div className="d-flex flex-column align-items-end gap-2 mt-3 mt-md-0 admin-right-panel">
+                                                        <div className="admin-role-select-wrapper w-100">
+                                                            <Form.Select
+                                                                size="sm"
+                                                                value={u.userRole}
+                                                                disabled={roleChangeLoadingEmail === u.email}
+                                                                onChange={(e) =>
+                                                                    handleChangeRole(u.email, e.target.value as UserRole)
+                                                                }
+                                                            >
+                                                                <option value="user">User</option>
+                                                                <option value="manager">Manager</option>
+                                                                <option value="admin">Admin</option>
+                                                            </Form.Select>
+                                                        </div>
+
+                                                        <div className="d-flex gap-2">
+                                                            <Button
+                                                                variant="outline-warning"
+                                                                size="sm"
+                                                                disabled={!u.isActive || isLoadingThis}
+                                                                onClick={() => handleDeactivate(u.email)}
+                                                            >
+                                                                {isLoadingThis && actionType === "deactivate"
+                                                                    ? "Se dezactivează..."
+                                                                    : "Dezactivează"}
+                                                            </Button>
+
+                                                            <Button
+                                                                variant="outline-danger"
+                                                                size="sm"
+                                                                disabled={isLoadingThis}
+                                                                onClick={() => handleDelete(u.email)}
+                                                            >
+                                                                {isLoadingThis && actionType === "delete"
+                                                                    ? "Se șterge..."
+                                                                    : "Șterge"}
+                                                            </Button>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </ListGroup.Item>
+                                        );
+                                    })}
+                                </ListGroup>
+                            </Card>
+                        ))}
+                    </Col>
+                </Row>
+            )}
         </Container>
     );
-};
-
-export default AdminUsersPage;
+}

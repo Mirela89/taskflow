@@ -70,12 +70,13 @@ router.get(
     const userId = req.user.id;
     try {
       const user = await User.findByPk(userId, {
-        attributes: ["firstName", "userRole"],
+        attributes: ["email", "firstName", "userRole"],
       });
       if (!user) {
         return res.status(404).json({ error: "Utilizator negăsit." });
       }
       return res.status(200).json({
+        email: user.email,
         firstName: user.firstName,
         role: user.userRole,
       });

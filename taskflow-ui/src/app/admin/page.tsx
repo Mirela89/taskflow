@@ -69,7 +69,7 @@ const AdminPage: NextPage = () => {
         <Col md={4}>
           <Card>
             <Card.Body>
-              <Card.Title>Statistici platformă</Card.Title>
+              <Card.Title>Gestionare proiecte</Card.Title>
               <Card.Text>
                 Vezi numărul total de proiecte, taskuri și utilizatori activi.
               </Card.Text>
@@ -77,7 +77,7 @@ const AdminPage: NextPage = () => {
                 variant="outline-secondary"
                 disabled
               >
-                În curând
+                Deschide lista de proiecte
               </Button>
             </Card.Body>
           </Card>
