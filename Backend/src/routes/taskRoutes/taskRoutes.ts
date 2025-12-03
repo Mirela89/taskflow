@@ -101,6 +101,7 @@ router.post(
     }
   }
 );
+
 router.post(
   "/assign-task",
   authMiddleware,
@@ -421,6 +422,57 @@ router.put("/:taskId", authMiddleware, async (req: any, res: any) => {
   } catch (error: any) {
     console.error("Eroare update task:", error);
     res.status(500).json({ error: "Eroare server" });
+  }
+});
+
+router.delete("/:taskId", authMiddleware, async (req: any, res: any) => {
+  const { taskId } = req.params;
+  const loggedInUserId = Number(req.user.id);
+
+  try {
+    
+    const task = await Task.findByPk(taskId);
+    if (!task) {
+      return res.status(404).json({ error: "Task-ul nu există." });
+    }
+
+    const project = await Project.findByPk(task.projectId);
+    if (!project) {
+      return res.status(404).json({ error: "Proiectul asociat task-ului nu există." });
+    }
+
+    // 3) Verifică drepturile utilizatorului: Creator sau Manager
+    const isProjectCreator = Number(project.createdBy) === loggedInUserId;
+
+    const managerMembership = await ProjectMembership.findOne({
+      where: {
+        projectId: project.id,
+        userId: loggedInUserId,
+        userRoleInProject: "manager",
+      },
+    });
+
+    const isProjectManager = !!managerMembership;
+
+    if (!isProjectCreator && !isProjectManager) {
+      return res.status(403).json({
+        error: "Nu ai permisiunea să ștergi acest task. Doar creatorul proiectului sau un manager al proiectului poate face acest lucru.",
+      });
+    }
+
+    await task.destroy();
+
+    await FavoriteItem.destroy({
+      where: { taskId: taskId },
+    });
+
+    return res.status(200).json({
+      message: `Task-ul cu ID-ul ${taskId} a fost șters cu succes.`,
+    });
+
+  } catch (error: any) {
+    console.error("Eroare la ștergerea task-ului:", error);
+    return res.status(500).json({ error: "Eroare server" });
   }
 });
 
