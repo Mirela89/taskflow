@@ -8,7 +8,10 @@ import { matchedData, validationResult } from "express-validator";
 import { Sprint } from "../../models/sprints.model";
 import { ProjectMembership } from "../../models/projectMemberships.model";
 import { ProjectDetailsDto } from "../../interfaces/projectDetailsDto";
-import { createProjectValidator, projectDetailsValidator } from "../validators/projectValidators";
+import {
+  createProjectValidator,
+  projectDetailsValidator,
+} from "../validators/projectValidators";
 
 const router = express.Router();
 
@@ -163,6 +166,7 @@ router.get(
             status: task.status,
             priority: task.priority,
             dueDate: task.dueDate,
+            storyPointEstimate: task.storyPointEstimate,
             createdAt: task.createdAt,
             updatedAt: task.updatedAt,
             assignee: assignee
@@ -185,6 +189,113 @@ router.get(
       };
 
       return res.status(200).json(responseBody);
+    } catch (error) {
+      console.error("Eroare preluare date proiect:", error);
+      return res.status(500).json({ error: "Eroare server" });
+    }
+  }
+);
+
+router.get(
+  "/:projectId/progress",
+  authMiddleware,
+  projectDetailsValidator,
+  async (req: any, res: any) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const { projectId } = matchedData(req, {
+      locations: ["params"],
+    }) as { projectId: number };
+
+    const loggedInUserId = Number(req.user.id);
+
+    try {
+      // 1) Proiectul există?
+      const project = await Project.findByPk(projectId);
+      if (!project) {
+        return res.status(404).json({ error: "Proiectul nu există." });
+      }
+
+      // 2) Are utilizatorul logat acces? (creator sau membru al proiectului)
+      const isProjectCreator = Number(project.createdBy) === loggedInUserId;
+
+      const membership = await ProjectMembership.findOne({
+        where: { projectId, userId: loggedInUserId },
+      });
+
+      if (!isProjectCreator && !membership) {
+        return res.status(403).json({
+          error:
+            "Nu ai acces la acest proiect. Doar creatorul sau membrii proiectului pot vedea detaliile.",
+        });
+      }
+
+      // 5) ia task-urile din proiect
+       const { rows: taskRows, count: totalTasks } = await Task.findAndCountAll({
+        where: { projectId },
+        attributes: ["storyPointEstimate", "status"],
+      });
+
+      // --- Basic progress (by number of tasks) ---
+      const completedTasks = taskRows.filter(
+        (t) => t.status === "completed"
+      ).length;
+      const remainingTasks = totalTasks - completedTasks;
+
+      const basicPercent =
+        totalTasks === 0 ? 0 : (completedTasks / totalTasks) * 100;
+
+      // --- Story points progress (done vs total) ---
+      let totalStoryPoints = 0;
+      let completedStoryPoints = 0;
+      let estimatedTasks = 0;
+      let unestimatedTasks = 0;
+
+      for (const task of taskRows) {
+        // BIGINT poate veni ca string în unele dialecte, așa că normalizăm
+        const spRaw = (task as any).storyPointEstimate as
+          | number
+          | string
+          | null;
+
+        if (spRaw == null) {
+          unestimatedTasks++;
+          continue;
+        }
+
+        const sp =
+          typeof spRaw === "string" ? Number(spRaw) : (spRaw as number);
+
+        if (!Number.isFinite(sp)) continue; // defensiv
+
+        estimatedTasks++;
+        totalStoryPoints += sp;
+
+        if (task.status === "completed") {
+          completedStoryPoints += sp;
+        }
+      }
+
+      const remainingStoryPoints = totalStoryPoints - completedStoryPoints;
+
+      return res.status(200).json({
+        progress: Number(basicPercent.toFixed(2)),
+        tasks: {
+          totalTasks,
+          completedTasks,
+          remainingTasks,
+        },
+        storyPoints: {
+          totalStoryPoints,
+          completedStoryPoints,
+          remainingStoryPoints,
+          estimatedTasks,
+          unestimatedTasks,
+        },
+      });
     } catch (error) {
       console.error("Eroare preluare date proiect:", error);
       return res.status(500).json({ error: "Eroare server" });
