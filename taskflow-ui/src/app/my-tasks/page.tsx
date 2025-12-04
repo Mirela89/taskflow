@@ -26,7 +26,8 @@ import {
   FaRegStickyNote, 
   FaUser, 
   FaCalendarAlt, 
-  FaClock 
+  FaClock,
+  FaAsterisk,
 } from "react-icons/fa";
 
 import { useUser } from "../../contexts/UserContext";
@@ -47,6 +48,7 @@ interface Task {
   status: TaskStatus;
   priority: "low" | "medium" | "high";
   dueDate?: string;
+  storyPointEstimate?: number;
   updatedAt?: string;
   projectId: number;
   isFavorite?: boolean; 
@@ -312,6 +314,13 @@ const MyTasksPage: NextPage = () => {
                     <div className="mb-2 small text-danger d-flex align-items-center">
                       <FaCalendarAlt className="me-2" /> 
                       Deadline: {new Date(task.dueDate).toLocaleDateString()}
+                    </div>
+                  )}
+
+                  {task.storyPointEstimate !== undefined && (
+                    <div className="mb-2 small text-dark d-flex align-items-center">
+                      <FaAsterisk className="me-2" /> 
+                      Story Points: {task.storyPointEstimate}
                     </div>
                   )}
 
