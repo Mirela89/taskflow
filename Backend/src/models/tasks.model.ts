@@ -79,6 +79,11 @@ export class Task extends Model<
   @AllowNull
   declare dueDate: CreationOptional<Date | null>;
 
+  // storyPointEstimate BIGINT
+  @Attribute({type: DataTypes.BIGINT, validate: { min: 1, max: 999 }})
+  @AllowNull
+  declare storyPointEstimate: CreationOptional<number | null>;
+
   //createdBy BIGINT ref to USERS
   @Attribute(DataTypes.BIGINT)
   @NotNull
@@ -86,15 +91,18 @@ export class Task extends Model<
 
   // updatedBy BIGINT
   @Attribute(DataTypes.BIGINT)
-  declare updatedBy: number;
+  @AllowNull
+  declare updatedBy: CreationOptional<number | null>;
 
   // assignedTo BIGINT
   @Attribute(DataTypes.BIGINT)
-  declare assignedTo: number;
+  @AllowNull
+  declare assignedTo: CreationOptional<number | null>;
 
   // assignedBy BIGINT
   @Attribute(DataTypes.BIGINT)
-  declare assignedBy: number;
+  @AllowNull
+  declare assignedBy: CreationOptional<number | null>;
 
   declare createdAt: CreationOptional<Date>;
 
