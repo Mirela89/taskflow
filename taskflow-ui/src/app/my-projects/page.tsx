@@ -49,7 +49,9 @@ const MyProjectsPage: NextPage = () => {
   // ---- state pentru formularul de adăugare membru ----
   const [showAddMemberFor, setShowAddMemberFor] = useState<number | null>(null);
   const [newUserEmail, setNewUserEmail] = useState<string>("");
-  const [newUserRole, setNewUserRole] = useState<"member" | "manager">("member");
+  const [newUserRole, setNewUserRole] = useState<"member" | "manager">(
+    "member"
+  );
   const [addMemberLoading, setAddMemberLoading] = useState(false);
   const [addMemberError, setAddMemberError] = useState<string | null>(null);
 
@@ -60,9 +62,10 @@ const MyProjectsPage: NextPage = () => {
   const [taskStatus, setTaskStatus] = useState<
     "not_started" | "in_progress" | "stuck" | "in_testing" | "finished"
   >("not_started");
-  const [taskPriority, setTaskPriority] = useState<"low" | "medium" | "high">(
-    "medium"
-  );
+  const [taskPriority, setTaskPriority] = useState<
+    "" | "low" | "medium" | "high"
+  >("");
+  const [taskStoryPoints, setTaskStoryPoints] = useState<number>(0);
   const [taskDueDate, setTaskDueDate] = useState("");
   const [taskAssignedTo, setTaskAssignedTo] = useState("");
   const [addTaskLoading, setAddTaskLoading] = useState(false);
@@ -92,7 +95,7 @@ const MyProjectsPage: NextPage = () => {
       } catch (err: any) {
         setError(
           err.response?.data?.error ||
-          "A apărut o eroare la preluarea proiectelor."
+            "A apărut o eroare la preluarea proiectelor."
         );
       } finally {
         setLoading(false);
@@ -147,10 +150,11 @@ const MyProjectsPage: NextPage = () => {
     }
   };
 
-
   // ---- Membri ----
   const handleOpenAddMember = (projectId: number) => {
-    setShowAddMemberFor((current) => (current === projectId ? null : projectId));
+    setShowAddMemberFor((current) =>
+      current === projectId ? null : projectId
+    );
     setNewUserEmail("");
     setNewUserRole("member");
     setAddMemberError(null);
@@ -202,7 +206,8 @@ const MyProjectsPage: NextPage = () => {
     setTaskTitle("");
     setTaskDescription("");
     setTaskStatus("not_started");
-    setTaskPriority("medium");
+    setTaskPriority("");
+    setTaskStoryPoints(0);
     setTaskDueDate("");
     setTaskAssignedTo("");
     setAddTaskError(null);
@@ -210,8 +215,6 @@ const MyProjectsPage: NextPage = () => {
     // încărcăm membrii pentru acest proiect (dacă nu sunt deja)
     await loadProjectMembers(projectId);
   };
-
-
 
   const handleAddTask = async (projectId: number) => {
     setAddTaskError(null);
@@ -221,12 +224,31 @@ const MyProjectsPage: NextPage = () => {
       return;
     }
 
+    let storyPointEstimateNumber: number | undefined = undefined;
+    if (taskStoryPoints !== 0) {
+      if (
+        !Number.isInteger(taskStoryPoints) ||
+        taskStoryPoints < 1 ||
+        taskStoryPoints > 999
+      ) {
+        setAddTaskError(
+          "Story points trebuie să fie un număr întreg între 1 și 999."
+        );
+        return;
+      }
+      storyPointEstimateNumber = taskStoryPoints;
+    }
+
+    const priority = taskPriority === "" ? undefined : taskPriority;
+
     // validare opțională pentru assignedTo
     let assignedToNumber: number | undefined = undefined;
     if (taskAssignedTo.trim() !== "") {
       const parsed = Number(taskAssignedTo);
       if (!parsed || parsed <= 0 || !Number.isInteger(parsed)) {
-        setAddTaskError("ID-ul utilizatorului trebuie să fie un număr întreg pozitiv.");
+        setAddTaskError(
+          "ID-ul utilizatorului trebuie să fie un număr întreg pozitiv."
+        );
         return;
       }
       assignedToNumber = parsed;
@@ -239,7 +261,8 @@ const MyProjectsPage: NextPage = () => {
         title: taskTitle.trim(),
         description: taskDescription.trim() || undefined,
         status: taskStatus,
-        priority: taskPriority,
+        priority,
+        storyPointEstimate: storyPointEstimateNumber,
         dueDate: taskDueDate || undefined,
         assignedTo: assignedToNumber,
       });
@@ -249,7 +272,8 @@ const MyProjectsPage: NextPage = () => {
       setTaskTitle("");
       setTaskDescription("");
       setTaskStatus("not_started");
-      setTaskPriority("medium");
+      setTaskPriority("");
+      setTaskStoryPoints(0);
       setTaskDueDate("");
       setTaskAssignedTo("");
     } catch (err: any) {
@@ -262,7 +286,6 @@ const MyProjectsPage: NextPage = () => {
       setAddTaskLoading(false);
     }
   };
-
 
   return (
     <Container className="py-4">
@@ -315,9 +338,7 @@ const MyProjectsPage: NextPage = () => {
                     onClick={() => router.push(`/projects/${project.id}`)}
                   >
                     <div className="d-flex justify-content-between align-items-start mb-2">
-                      <Card.Title className="mb-0">
-                        {project.name}
-                      </Card.Title>
+                      <Card.Title className="mb-0">{project.name}</Card.Title>
                       <Badge bg="secondary">
                         {formatRole(project.userRoleInProject)}
                       </Badge>
@@ -330,7 +351,9 @@ const MyProjectsPage: NextPage = () => {
                     </Card.Text>
 
                     <div className="d-flex justify-content-between small text-muted mt-3">
-                      <span>Prioritate: {formatPriority(project.priority)}</span>
+                      <span>
+                        Prioritate: {formatPriority(project.priority)}
+                      </span>
                       {project.dueDate && (
                         <span>
                           Deadline:{" "}
@@ -441,9 +464,7 @@ const MyProjectsPage: NextPage = () => {
                             className="mb-2"
                             controlId={`taskTitle-${project.id}`}
                           >
-                            <Form.Label className="mb-1">
-                              Titlu task
-                            </Form.Label>
+                            <Form.Label className="mb-1">Titlu task</Form.Label>
                             <Form.Control
                               type="text"
                               value={taskTitle}
@@ -456,9 +477,7 @@ const MyProjectsPage: NextPage = () => {
                             className="mb-2"
                             controlId={`taskDesc-${project.id}`}
                           >
-                            <Form.Label className="mb-1">
-                              Descriere
-                            </Form.Label>
+                            <Form.Label className="mb-1">Descriere</Form.Label>
                             <Form.Control
                               as="textarea"
                               rows={2}
@@ -472,31 +491,27 @@ const MyProjectsPage: NextPage = () => {
 
                           <Row className="mb-2">
                             <Col xs={6}>
-                              <Form.Group controlId={`taskStatus-${project.id}`}>
-                                <Form.Label className="mb-1">
-                                  Status
-                                </Form.Label>
+                              <Form.Group
+                                controlId={`taskStatus-${project.id}`}
+                              >
+                                <Form.Label className="mb-1">Status</Form.Label>
                                 <Form.Select
                                   value={taskStatus}
                                   onChange={(e) =>
                                     setTaskStatus(
                                       e.target.value as
-                                      | "not_started"
-                                      | "in_progress"
-                                      | "stuck"
-                                      | "in_testing"
-                                      | "finished"
+                                        | "not_started"
+                                        | "in_progress"
+                                        | "stuck"
+                                        | "in_testing"
+                                        | "finished"
                                     )
                                   }
                                 >
-                                  <option value="not_started">
-                                    Neînceput
-                                  </option>
+                                  <option value="not_started">Neînceput</option>
                                   <option value="in_progress">În lucru</option>
                                   <option value="stuck">Blocat</option>
-                                  <option value="in_testing">
-                                    În testare
-                                  </option>
+                                  <option value="in_testing">În testare</option>
                                   <option value="finished">Finalizat</option>
                                 </Form.Select>
                               </Form.Group>
@@ -513,10 +528,15 @@ const MyProjectsPage: NextPage = () => {
                                   value={taskPriority}
                                   onChange={(e) =>
                                     setTaskPriority(
-                                      e.target.value as "low" | "medium" | "high"
+                                      e.target.value as
+                                        | ""
+                                        | "low"
+                                        | "medium"
+                                        | "high"
                                     )
                                   }
                                 >
+                                  <option value="">Selectează...</option>
                                   <option value="low">Low</option>
                                   <option value="medium">Medium</option>
                                   <option value="high">High</option>
@@ -524,6 +544,30 @@ const MyProjectsPage: NextPage = () => {
                               </Form.Group>
                             </Col>
                           </Row>
+
+                          <Form.Group
+                            controlId={`storyPointEstimate-${project.id}`}
+                          >
+                            <Form.Label className="mb-1">
+                              Estimare Story Points
+                            </Form.Label>
+                            <Form.Control
+                              type="number"
+                              min={0}
+                              max={999}
+                              step={1}
+                              value={taskStoryPoints}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setTaskStoryPoints(
+                                  val === "" ? 0 : Number(val)
+                                );
+                              }}
+                            />
+                            <Form.Text className="text-muted">
+                              0 înseamnă că nu are o estimare.
+                            </Form.Text>
+                          </Form.Group>
 
                           <Form.Group
                             className="mb-2"
@@ -535,19 +579,27 @@ const MyProjectsPage: NextPage = () => {
 
                             <Form.Select
                               value={taskAssignedTo}
-                              onChange={(e) => setTaskAssignedTo(e.target.value)}
+                              onChange={(e) =>
+                                setTaskAssignedTo(e.target.value)
+                              }
                             >
                               <option value="">Neasignat</option>
 
-                              {(projectMembers[project.id] || []).map((member) => (
-                                <option key={member.userId} value={member.userId.toString()}>
-                                  {member.firstName} {member.lastName}
-                                </option>
-                              ))}
+                              {(projectMembers[project.id] || []).map(
+                                (member) => (
+                                  <option
+                                    key={member.userId}
+                                    value={member.userId.toString()}
+                                  >
+                                    {member.firstName} {member.lastName}
+                                  </option>
+                                )
+                              )}
                             </Form.Select>
 
                             <Form.Text className="text-muted">
-                              Lasă „Neasignat” dacă nu vrei să atribui încă taskul.
+                              Lasă „Neasignat” dacă nu vrei să atribui încă
+                              taskul.
                             </Form.Text>
                           </Form.Group>
 
@@ -561,9 +613,7 @@ const MyProjectsPage: NextPage = () => {
                             <Form.Control
                               type="date"
                               value={taskDueDate}
-                              onChange={(e) =>
-                                setTaskDueDate(e.target.value)
-                              }
+                              onChange={(e) => setTaskDueDate(e.target.value)}
                             />
                           </Form.Group>
 
