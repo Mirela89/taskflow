@@ -69,7 +69,8 @@ async function startServer() {
   try {
     await sequelize.authenticate();
     if(process.env.SYNC_DB === 'true') {
-        await syncModels();
+      console.log(`${modulePrefix} Syncing database models...`);
+      await syncModels();
     }
     app.listen(serverPort, () => {
       console.log(`${modulePrefix} Started successfully on port: ${serverPort}`);
