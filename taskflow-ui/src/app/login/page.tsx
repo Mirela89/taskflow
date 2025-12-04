@@ -65,12 +65,7 @@ export default function LoginPage() {
       );
       const role = profileRes.data.role;
 
-      // redirect in functie de rol
-      if (role === "admin") {
-        router.push("/admin");
-      } else {
         router.push("/");
-      }
 
       await refreshUser();
       
