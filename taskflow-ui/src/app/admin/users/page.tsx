@@ -42,7 +42,7 @@ export default function AdminUsersPage() {
 
     const [actionError, setActionError] = useState<string | null>(null);
     const [actionLoadingEmail, setActionLoadingEmail] = useState<string | null>(null);
-    const [actionType, setActionType] = useState<"deactivate" | "delete" | null>(null);
+    const [actionType, setActionType] = useState<"activate" | "deactivate" | "delete" | null>(null);
 
     const [roleChangeLoadingEmail, setRoleChangeLoadingEmail] = useState<string | null>(null);
     const [roleChangeError, setRoleChangeError] = useState<string | null>(null);
@@ -84,15 +84,6 @@ export default function AdminUsersPage() {
         fetchUsers();
     }, [user]);
 
-    // Loader global
-    if (userLoading || !user || user.role !== "admin") {
-        return (
-            <Container className="py-5 text-center">
-                <Spinner animation="border" role="status" />
-            </Container>
-        );
-    }
-
     // Grupare utilizatori după prima literă a prenumelui
     const groupedUsers = useMemo(() => {
         const groups: Record<string, AdminListUser[]> = {};
@@ -127,6 +118,45 @@ export default function AdminUsersPage() {
             return a.localeCompare(b);
         });
     }, [groupedUsers]);
+
+    // Loader global
+    if (userLoading || !user || user.role !== "admin") {
+        return (
+            <Container className="py-5 text-center">
+                <Spinner animation="border" role="status" />
+            </Container>
+        );
+    }
+
+    const handleActivate = async (email: string) => {
+        setActionError(null);
+        setActionLoadingEmail(email);
+        setActionType("activate");
+
+        try {
+            await axios.patch("/admin/activate-user", {
+                targetEmail: email,
+            });
+
+            toast.success(`Utilizatorul ${email} a fost activat.`);
+
+            // actualizăm local lista
+            setUsers(prev =>
+                prev.map(u =>
+                    u.email === email ? { ...u, isActive: true } : u
+                )
+            );
+        } catch (err: any) {
+            const msg =
+                err.response?.data?.error ||
+                err.response?.data?.errors?.[0]?.msg ||
+                "A apărut o eroare la activarea utilizatorului.";
+            setActionError(msg);
+        } finally {
+            setActionLoadingEmail(null);
+            setActionType(null);
+        }
+    };
 
     const handleDeactivate = async (email: string) => {
         setActionError(null);
@@ -242,7 +272,7 @@ export default function AdminUsersPage() {
             >
                 &larr; Înapoi
             </Button>
-            
+
             {/* Header + statistici */}
             <Row className="mb-4">
                 <Col>
@@ -397,14 +427,22 @@ export default function AdminUsersPage() {
 
                                                         <div className="d-flex gap-2">
                                                             <Button
-                                                                variant="outline-warning"
+                                                                variant={u.isActive ? "warning" : "success"}
                                                                 size="sm"
-                                                                disabled={!u.isActive || isLoadingThis}
-                                                                onClick={() => handleDeactivate(u.email)}
+                                                                disabled={isLoadingThis}
+                                                                onClick={() => {
+                                                                    if (u.isActive) {
+                                                                        handleDeactivate(u.email);
+                                                                    } else {
+                                                                        handleActivate(u.email);
+                                                                    }
+                                                                }}
                                                             >
-                                                                {isLoadingThis && actionType === "deactivate"
-                                                                    ? "Se dezactivează..."
-                                                                    : "Dezactivează"}
+                                                                {isLoadingThis
+                                                                    ? (actionType === "deactivate" ? "Se dezactivează..." : "Se activează...")
+                                                                    : u.isActive
+                                                                        ? "Dezactivează"
+                                                                        : "Activează"}
                                                             </Button>
 
                                                             <Button
