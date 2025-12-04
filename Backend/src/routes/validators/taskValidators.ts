@@ -23,12 +23,17 @@ export const addTaskValidator = [
     .optional()
     .isIn(["low", "medium", "high"])
     .withMessage("Prioritatea trebuie să fie low, medium sau high."),
+  body("storyPointEstimate")
+  .optional()
+  .isInt({ min: 1, max: 999 })
+  .withMessage("Estimarea în puncte de poveste trebuie să fie un număr întreg între 1 și 999.")
+  .toInt(),
   body("dueDate")
     .optional()
     .isISO8601()
     .withMessage("Data limită trebuie să fie în format valid (YYYY-MM-DD)."),
-  body("assignedTo").optional().isInt(),
-  body("sprintId").optional().isInt(),
+  body("assignedTo").optional().isInt().toInt(),
+  body("sprintId").optional().isInt().toInt(),
 ];
 
 export const assignTaskToMemberValidator = [

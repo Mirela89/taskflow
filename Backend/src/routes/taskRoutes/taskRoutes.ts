@@ -33,10 +33,21 @@ router.post(
       description,
       status,
       priority,
+      storyPointEstimate,
       dueDate,
       assignedTo,
       sprintId,
-    } = matchedData(req, { locations: ["body"] });
+    } = matchedData(req, { locations: ["body"] }) as {
+      projectId: number;
+      title: string;
+      description: string;
+      status: "not_started" | "in_progress" | "stuck" | "in_testing" | "completed";
+      priority? : 'low' | 'medium' | 'high';
+      storyPointEstimate? : number;
+      dueDate? : string;
+      assignedTo? : number;
+      sprintId? : number;
+    };
 
     const userId = Number(req.user.id);
 
@@ -85,13 +96,13 @@ router.post(
         title,
         description,
         status,
-        priority: priority || "medium",
+        priority: priority,
+        storyPointEstimate: storyPointEstimate,
         dueDate: dueDate ? new Date(dueDate) : null,
-        assignedTo: assignedTo || null,
+        assignedTo: assignedTo,
         assignedBy: userId,
         createdBy: userId,
-        sprintId: sprintId || null,
-        updatedBy: userId,
+        sprintId: sprintId
       });
 
       res.status(201).json({ task: newTask });
@@ -208,75 +219,6 @@ router.post(
   }
 );
 
-/*
-router.get("/my-tasks", authMiddleware, async (req: any, res: any) => {
-  const userId = req.user.id;
-
-  try {
-    const createdProjects = await Project.findAll({
-      where: { createdBy: userId },
-      attributes: ["id"],
-    });
-    const createdProjectIds = createdProjects.map((p) => p.id);
-
-    const managedMemberships = await ProjectMembership.findAll({
-      where: { userId: userId, userRoleInProject: "manager" },
-      attributes: ["projectId"],
-    });
-    const managedProjectIds = managedMemberships.map((m) => m.projectId);
-
-    const allManagedProjectIds = [
-      ...new Set([...createdProjectIds, ...managedProjectIds]),
-    ];
-
-    // 3. Căutăm task-urile:
-    // Fie sunt asignate mie, FIE fac parte dintr-un proiect pe care îl manageriez
-    // Luăm toate taskurile care îndeplinesc una din condiții
-    const tasks = await Task.findAll();
-
-    const relevantTasks = tasks.filter((task) => {
-      const isAssignedToMe = Number(task.assignedTo) === Number(userId);
-      const isInManagedProject = allManagedProjectIds.includes(
-        Number(task.projectId)
-      );
-      return isAssignedToMe || isInManagedProject;
-    });
-
-    const userFavorites = await FavoriteItem.findAll({
-      where: { userId: userId },
-      attributes: ["taskId"],
-    });
-    const favoriteTaskIds = new Set(
-      userFavorites.map((f: any) => Number(f.taskId))
-    );
-
-    const tasksWithData = await Promise.all(
-      relevantTasks.map(async (task) => {
-        const project = await Project.findByPk(task.projectId);
-
-        let assignee = null;
-        if (task.assignedTo) {
-          assignee = await User.findByPk(task.assignedTo, {
-            attributes: ["firstName", "lastName"],
-          });
-        }
-
-        return {
-          ...task.toJSON(),
-          project: project ? project.toJSON() : null,
-          isFavorite: favoriteTaskIds.has(Number(task.id)),
-          assignee: assignee ? assignee.toJSON() : null,
-        };
-      })
-    );
-
-    res.status(200).json({ tasks: tasksWithData });
-  } catch (error: any) {
-    console.error("Eroare la preluarea taskurilor:", error);
-    res.status(500).json({ error: "Eroare server" });
-  }
-});
-*/
 router.get("/my-tasks", authMiddleware, myTasksFilterValidator, async (req: any, res: any) => {
     const userId = req.user.id;
 
