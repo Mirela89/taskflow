@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import express from "express";
-import { body, matchedData, validationResult, query } from "express-validator";
+import { matchedData, validationResult } from "express-validator";
 import authMiddleware from "../../middleware/authMiddleware";
 import { User } from "../../models/users.model";
-import { deactivateOrDeleteUserValidator, changeUserRoleValidator, getUserByEmailValidator } from "../validators/adminValidators";
+import { manageUserActivationValidator, changeUserRoleValidator, getUserByEmailValidator } from "../validators/adminValidators";
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const modulePrefix = "[AdminManageUserRoutes]";
 
 const router = express.Router();
@@ -13,7 +14,7 @@ const router = express.Router();
 router.patch(
   "/deactivate-user",
   authMiddleware,
-  deactivateOrDeleteUserValidator,
+  manageUserActivationValidator,
   async (req: any, res: any) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -34,6 +35,10 @@ router.patch(
         return res.status(404).json({ error: "Utilizatorul nu există." });
       }
 
+      if(user.isActive === false){
+        return res.status(400).json({ error: "Utilizatorul este deja inactiv." });
+      }
+
       user.isActive = false;
       await user.save();
 
@@ -45,10 +50,49 @@ router.patch(
   }
 );
 
+router.patch(
+  "/activate-user",
+  authMiddleware,
+  manageUserActivationValidator,
+  async (req: any, res: any) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const { targetEmail } = matchedData(req, { locations: ["body"] }) as { targetEmail: string };
+    const adminId = req.user.id;
+
+    try {
+      const admin = await User.findByPk(adminId);
+      if (!admin || admin.userRole !== "admin") {
+        return res.status(403).json({ error: "Doar administratorii pot activa utilizatori." });
+      }
+
+      const user = await User.findOne({ where: { email: targetEmail } });
+      if (!user) {
+        return res.status(404).json({ error: "Utilizatorul nu există." });
+      }
+
+      if(user.isActive){
+        return res.status(400).json({ error: "Utilizatorul este deja activ." });
+      }
+
+      user.isActive = true;
+      await user.save();
+
+      res.status(200).json({ message: `Utilizatorul ${user.email} a fost activat.` });
+    } catch (error: any) {
+      console.error("Eroare la dezactivarea utilizatorului:", error);
+      res.status(500).json({ error: "Eroare server" });
+    }
+  }
+);
+
 router.delete(
   "/delete-user",
   authMiddleware,
-  deactivateOrDeleteUserValidator,
+  manageUserActivationValidator,
   async (req: any, res: any) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
