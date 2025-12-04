@@ -71,11 +71,11 @@ const AdminPage: NextPage = () => {
             <Card.Body>
               <Card.Title>Gestionare proiecte</Card.Title>
               <Card.Text>
-                Vezi numărul total de proiecte, taskuri și utilizatori activi.
+                Vezi numărul total de proiecte și gestionează-le pe toate.
               </Card.Text>
               <Button
-                variant="outline-secondary"
-                disabled
+                variant="primary"
+                onClick={() => router.push("/admin/projects")}
               >
                 Deschide lista de proiecte
               </Button>
