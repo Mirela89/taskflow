@@ -14,7 +14,21 @@ import {
     Badge,
     Accordion,
     Form,
+    ProgressBar,
 } from "react-bootstrap";
+import {
+    FaStar,
+    FaRegStar,
+    FaRegStickyNote,
+    FaUser,
+    FaCalendarAlt,
+    FaClock,
+    FaAsterisk,
+    FaFire,
+    FaArrowUp,
+    FaArrowDown,
+    FaGripLines,
+} from "react-icons/fa";
 
 interface ProjectDetailsResponse {
     project: {
@@ -47,6 +61,7 @@ interface ProjectDetailsResponse {
         dueDate: string;
         createdAt: string;
         updatedAt: string;
+        storyPointEstimate: number | null;
         assignee: {
             id: number;
             firstName: string;
@@ -59,6 +74,22 @@ interface ProjectDetailsResponse {
             endDate: string;
         } | null;
     }>;
+}
+
+interface ProjectProgressResponse {
+    progress: number; // procent 0–100
+    tasks: {
+        totalTasks: number;
+        completedTasks: number;
+        remainingTasks: number;
+    };
+    storyPoints: {
+        totalStoryPoints: number;
+        completedStoryPoints: number;
+        remainingStoryPoints: number;
+        estimatedTasks: number;
+        unestimatedTasks: number;
+    };
 }
 
 const formatDate = (value?: string) =>
@@ -83,14 +114,26 @@ const statusVariant = (s: string) => {
         case "in_progress":
             return "primary";
         case "stuck":
-            return "danger"; 
+            return "danger";
         case "in_testing":
-            return "warning"; 
+            return "warning";
         case "completed":
-        case "finished": 
+        case "finished":
             return "success";
         default:
             return "secondary";
+    }
+};
+
+const priorityIcon = (p: string) => {
+    switch (p) {
+        case "high":
+            return <FaArrowUp className="text-danger me-1" />;
+        case "medium":
+            return <FaGripLines className="text-warning me-1" />;
+        case "low":
+        default:
+            return <FaArrowDown className="text-muted me-1" />;
     }
 };
 
@@ -99,6 +142,7 @@ export default function ProjectDetails() {
     const router = useRouter();
 
     const [data, setData] = useState<ProjectDetailsResponse | null>(null);
+    const [progressData, setProgressData] = useState<ProjectProgressResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [sortBy, setSortBy] = useState<"deadline" | "priority">("deadline");
@@ -116,18 +160,20 @@ export default function ProjectDetails() {
         { value: "all", label: "Toate" },
         { value: "not_started", label: "Neînceput" },
         { value: "in_progress", label: "În lucru" },
-        { value: "stuck", label: "Blocat" }, 
+        { value: "stuck", label: "Blocat" },
         { value: "in_testing", label: "În testare" },
-        { value: "completed", label: "Finalizat" }, 
+        { value: "completed", label: "Finalizat" },
     ] as const;
-
-
 
     useEffect(() => {
         const fetchProjectDetails = async () => {
             try {
-                const res = await axios.get(`/project/${projectId}`);
-                setData(res.data);
+                const [projectRes, progressRes] = await Promise.all([
+                    axios.get<ProjectDetailsResponse>(`/project/${projectId}`),
+                    axios.get<ProjectProgressResponse>(`/project/${projectId}/progress`),
+                ]);
+                setData(projectRes.data);
+                setProgressData(progressRes.data);
             } catch (err: any) {
                 const msg =
                     err.response?.data?.error ||
@@ -158,6 +204,31 @@ export default function ProjectDetails() {
     if (!data) return null;
 
     const { project, members, tasks } = data;
+
+    // Story points pe bucket-uri (stil Jira)
+    let spTodo = 0;
+    let spInProgress = 0;
+    let spDone = 0;
+    let spTotal = 0;
+
+    for (const task of tasks) {
+        if (task.storyPointEstimate == null) continue;
+
+        const sp = Number(task.storyPointEstimate);
+        if (!Number.isFinite(sp)) continue;
+
+        spTotal += sp;
+
+        if (task.status === "completed" || task.status === "finished") {
+            spDone += sp;
+        } else if (task.status === "not_started") {
+            spTodo += sp;
+        } else {
+            // in_progress, stuck, in_testing etc.
+            spInProgress += sp;
+        }
+    }
+
 
     // mapăm prioritatea la un "weight" ca să putem sorta corect
     const priorityWeight: Record<string, number> = {
@@ -314,6 +385,114 @@ export default function ProjectDetails() {
                     </Accordion.Item>
                 </Accordion>
 
+                {/* CARD PROGRES PROIECT */}
+                {progressData && (
+                    <Card className="mb-4 shadow-sm border-0 rounded-3">
+                        <Card.Body>
+                            <Row className="gy-3">
+                                <Col md={6}>
+                                    <h5 className="mb-2">Progres task-uri</h5>
+                                    <p className="small text-muted mb-1">
+                                        Task-uri finalizate:{" "}
+                                        <strong>
+                                            {progressData.tasks.completedTasks} / {progressData.tasks.totalTasks}
+                                        </strong>
+                                    </p>
+                                    <ProgressBar
+                                        now={progressData.progress}
+                                        label={`${progressData.progress.toFixed(0)}%`}
+                                    />
+
+                                    <p className="small text-muted mt-3">
+                                        {progressData.tasks.completedTasks}/{progressData.tasks.totalTasks} task-uri completate
+                                        ({progressData.progress.toFixed(0)}%) •{" "}
+                                        {progressData.tasks.remainingTasks} task-uri în așteptare
+                                    </p>
+
+
+                                    {progressData.tasks.totalTasks === 0 && (
+                                        <p className="small text-muted mt-2 mb-0">
+                                            Nu există încă task-uri în acest proiect.
+                                        </p>
+                                    )}
+                                </Col>
+
+                                <Col md={6}>
+                                    <h5 className="mb-2">Progres story points</h5>
+                                    <p className="small text-muted mb-1">
+                                        Story points finalizate:{" "}
+                                        <strong>
+                                            {progressData.storyPoints.completedStoryPoints} /{" "}
+                                            {progressData.storyPoints.totalStoryPoints}
+                                        </strong>
+                                    </p>
+
+                                    <ProgressBar>
+                                        <ProgressBar
+                                            now={
+                                                progressData.storyPoints.totalStoryPoints === 0
+                                                    ? 0
+                                                    : (progressData.storyPoints.completedStoryPoints /
+                                                        progressData.storyPoints.totalStoryPoints) * 100
+                                            }
+                                            key={1}
+                                            variant="success"
+                                        />
+                                    </ProgressBar>
+
+                                    <div
+                                        className="small text-muted mt-2 d-flex"
+                                        style={{ gap: "20px" }}
+                                    >
+                                        <div>
+                                            {/* STORY POINT SQUARES + TEXT */}
+                                            {spTotal > 0 && (
+                                                <div className="mt-3 d-flex align-items-start gap-3 flex-wrap">
+
+                                                    {/* STÂNGA: pătrățele */}
+                                                    <div className="d-flex align-items-center gap-2">
+                                                        <div
+                                                            className="sp-square sp-square--todo"
+                                                            title={`To Do: ${spTodo} din ${spTotal} (story points)`}
+                                                        >
+                                                            {spTodo}
+                                                        </div>
+
+                                                        <div
+                                                            className="sp-square sp-square--inprogress"
+                                                            title={`În lucru: ${spInProgress} din ${spTotal} (story points)`}
+                                                        >
+                                                            {spInProgress}
+                                                        </div>
+
+                                                        <div
+                                                            className="sp-square sp-square--done"
+                                                            title={`Finalizate: ${spDone} din ${spTotal} (story points)`}
+                                                        >
+                                                            {spDone}
+                                                        </div>
+                                                    </div>
+
+                                                    {/* DREAPTA: textele */}
+                                                    <div className="small text-muted d-flex flex-column">
+                                                        <span>
+                                                            Task-uri estimate: <strong>{progressData.storyPoints.estimatedTasks}</strong>
+                                                        </span>
+
+                                                        <span>
+                                                            Task-uri neestimate: <strong>{progressData.storyPoints.unestimatedTasks}</strong>
+                                                        </span>
+                                                    </div>
+
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </Col>
+                            </Row>
+                        </Card.Body>
+                    </Card>
+                )}
 
                 {/* CARD TASK-URI */}
                 <Card className="shadow-sm border-0 rounded-3 mb-5">
@@ -361,7 +540,6 @@ export default function ProjectDetails() {
                                     </Button>
                                 </div>
                             )}
-
                         </div>
                     </Card.Header>
 
@@ -428,10 +606,17 @@ export default function ProjectDetails() {
                             {/* LISTA TASK-URI FILTRATE + SORTATE */}
                             <ListGroup variant="flush">
                                 {sortedTasks.map((task) => (
-                                    <ListGroup.Item key={task.id} className="py-3">
-                                        {/* Titlu + Status */}
-                                        <div className="d-flex justify-content-between align-items-start">
-                                            <h6 className="mb-1">{task.title}</h6>
+                                    <ListGroup.Item
+                                        key={task.id}
+                                        className="py-3 task-card"
+                                    >
+                                        {/* ROW 1: Icon + Titlu + Status */}
+                                        <div className="d-flex justify-content-between align-items-start mb-1">
+                                            <div className="d-flex align-items-center gap-2">
+                                                <FaRegStickyNote className="text-muted" />
+                                                <h6 className="mb-0">{task.title}</h6>
+                                            </div>
+
                                             <Badge
                                                 pill
                                                 bg={statusVariant(task.status)}
@@ -446,30 +631,48 @@ export default function ProjectDetails() {
                                             <p className="text-muted small mb-2">{task.description}</p>
                                         )}
 
-                                        {/* Info */}
-                                        <div className="small text-muted">
-                                            <div>
-                                                <strong>Responsabil:</strong>{" "}
-                                                {task.assignee
-                                                    ? `${task.assignee.firstName} ${task.assignee.lastName}`
-                                                    : "Niciunul"}
+                                        {/* ROW 2: meta info cu iconițe */}
+                                        <div className="d-flex flex-wrap align-items-center gap-3 small text-muted">
+                                            {/* Prioritate */}
+                                            <div className="d-flex align-items-center">
+                                                {priorityIcon(task.priority)}
+                                                <span className="me-1">Prioritate:</span>
+                                                <span className="text-capitalize">{task.priority}</span>
                                             </div>
 
-                                            <div>
-                                                <strong>Prioritate:</strong> {task.priority}
+                                            {/* Story points */}
+                                            {task.storyPointEstimate !== null && (
+                                                <div className="d-flex align-items-center">
+                                                    <FaAsterisk className="me-1 text-warning" />
+                                                    <span>{task.storyPointEstimate} SP</span>
+                                                </div>
+                                            )}
+
+                                            {/* Responsabil */}
+                                            <div className="d-flex align-items-center">
+                                                <FaUser className="me-1" />
+                                                <span>
+                                                    {task.assignee
+                                                        ? `${task.assignee.firstName} ${task.assignee.lastName}`
+                                                        : "Neasignat"}
+                                                </span>
                                             </div>
 
-                                            <div>
-                                                <strong>Deadline:</strong> {formatDate(task.dueDate)}
+                                            {/* Deadline */}
+                                            <div className="d-flex align-items-center">
+                                                <FaCalendarAlt className="me-1" />
+                                                <span>Deadline: {formatDate(task.dueDate)}</span>
                                             </div>
 
-                                            <div>
-                                                <strong>Sprint:</strong>{" "}
-                                                {task.sprint ? task.sprint.name : "Niciun sprint"}
+                                            {/* Sprint */}
+                                            <div className="d-flex align-items-center">
+                                                <FaClock className="me-1" />
+                                                <span>Sprint: {task.sprint ? task.sprint.name : "Niciun sprint"}</span>
                                             </div>
                                         </div>
                                     </ListGroup.Item>
                                 ))}
+
 
                                 {sortedTasks.length === 0 && (
                                     <div className="text-muted small px-2">

@@ -273,3 +273,23 @@ a {
 .admin-user-actions button {
   min-width: 120px;
 }
+
+.sp-square {
+  min-width: 40px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-align: center;
+  background-color: #e9ecef; /* To Do - gri deschis */
+  color: #212529;
+  cursor: default;
+}
+
+.sp-square--inprogress {
+  background-color: #cfe2ff; /* albastru deschis, ca în Jira pentru "in progress" */
+}
+
+.sp-square--done {
+  background-color: #d1e7dd; /* verde deschis, ca "done" */
+}
