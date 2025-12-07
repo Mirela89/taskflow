@@ -68,13 +68,52 @@ const HomePage: NextPage = () => {
     const fetchData = async () => {
       try {
         setError(null);
-        const [projRes, taskRes] = await Promise.all([
-          axios.get<{ projects: Project[] }>("/project/my-projects"),
-          axios.get<{ tasks: Task[] }>("/tasks/my-tasks"),
-        ]);
+        
+        // 1. Luăm proiectele mele
+        const projRes = await axios.get<{ projects: Project[] }>("/project/my-projects");
+        const allProjects = projRes.data.projects || [];
+        setProjects(allProjects);
 
-        setProjects(projRes.data.projects || []);
-        setTasks(taskRes.data.tasks || []);
+        // 2. Luăm task-urile asignate mie (implicit)
+        const myTasksRes = await axios.get<{ tasks: Task[] }>("/tasks/my-tasks");
+        let allTasks = myTasksRes.data.tasks || [];
+
+        // 3. Identificăm proiectele unde suntem Manager/Creator
+        const managedProjects = allProjects.filter(
+            (p) => p.userRoleInProject === "manager" || p.userRoleInProject === "creator"
+        );
+
+        // 4. Dacă avem proiecte administrate, luăm TOATE task-urile din ele
+        if (managedProjects.length > 0) {
+            const projectPromises = managedProjects.map(p => axios.get(`/project/${p.id}`));
+            const projectResponses = await Promise.all(projectPromises);
+
+            projectResponses.forEach((res) => {
+                const projectData = res.data;
+                const projectTasks = projectData.tasks || [];
+                const projectName = projectData.project.name;
+
+                // Formatăm task-urile pentru a se potrivi cu structura dashboard-ului
+                const formattedTasks: Task[] = projectTasks.map((t: any) => ({
+                    id: t.id,
+                    title: t.title,
+                    status: t.status,
+                    dueDate: t.dueDate,
+                    projectId: projectData.project.id,
+                    project: { id: projectData.project.id, name: projectName }
+                }));
+
+                allTasks = [...allTasks, ...formattedTasks];
+            });
+        }
+
+        // 5. Eliminăm duplicatele (un task poate fi și asignat mie și într-un proiect manageriat)
+        const uniqueTasksMap = new Map();
+        allTasks.forEach(t => uniqueTasksMap.set(t.id, t));
+        const uniqueTasks = Array.from(uniqueTasksMap.values()) as Task[];
+
+        setTasks(uniqueTasks);
+
       } catch (err: any) {
         setError(
           err.response?.data?.error ||
@@ -94,7 +133,7 @@ const HomePage: NextPage = () => {
 
   const isLoading = userLoading || loadingData;
 
-  // ---- LOGICA NOUĂ PENTRU SUMAR STATUSURI ----
+  // ---- LOGICA STATISTICI ----
   const countByStatus = (status: TaskStatus) => tasks.filter((t) => t.status === status).length;
 
   const stats = [
@@ -200,7 +239,7 @@ const HomePage: NextPage = () => {
                         {projects.length}
                     </Card.Text>
                 </div>
-                {/* Iconiță decorativă (opțională, necesită bootstrap-icons instalat) */}
+                {/* Iconiță decorativă (bootstrap-icons) */}
                 <i className="bi bi-folder fs-1 text-muted opacity-25"></i>
               </div>
               <div className="mt-3">
@@ -221,7 +260,7 @@ const HomePage: NextPage = () => {
             <Card.Body>
               <div className="d-flex justify-content-between align-items-center">
                 <div>
-                    <Card.Title className="mb-1 text-success">Total Task-uri</Card.Title>
+                    <Card.Title className="mb-1 text-success">Total Task-uri Vizibile</Card.Title>
                     <Card.Text className="display-5 fw-bold mb-0">
                         {tasks.length}
                     </Card.Text>
@@ -242,8 +281,8 @@ const HomePage: NextPage = () => {
         </Col>
       </Row>
 
-      {/* --- SECȚIUNEA NOUĂ: Sumar Statusuri (5 carduri mici) --- */}
-      <h5 className="mb-3">Sumar Statusuri</h5>
+      {/* --- SECȚIUNEA: Sumar Statusuri (5 carduri mici) --- */}
+      <h5 className="mb-3">Sumar Statusuri (General)</h5>
       <Row className="g-3 mb-5">
         {stats.map((stat) => (
             <Col key={stat.label} xs={6} md={2} className="flex-grow-1">
@@ -264,54 +303,157 @@ const HomePage: NextPage = () => {
 
       {/* Liste recente */}
       <Row className="g-4">
+        
+        {/* --- COLOANA PROIECTE CU DETALII EXTINSE --- */}
+        {/* --- COLOANA PROIECTE CU DETALII EXTINSE --- */}
         <Col md={6}>
-          <div className="d-flex justify-content-between align-items-center mb-2">
-            <h2 className="h5 mb-0">Proiecte recente</h2>
-            <Button variant="link" className="p-0 small" onClick={() => router.push("/my-projects")}>
-              Vezi toate
-            </Button>
-          </div>
-          {projects.length === 0 ? (
-            <Alert variant="light" className="border">Nu ești încă asociat cu niciun proiect.</Alert>
-          ) : (
-            projects.slice(0, 3).map((project) => (
-              <Card key={project.id} className="mb-2 shadow-sm border-0" style={{ cursor: "pointer" }} onClick={() => router.push(`/projects/${project.id}`)}>
-                <Card.Body>
-                  <div className="d-flex justify-content-between align-items-start mb-1">
-                    <Card.Title className="h6 mb-0">{project.name}</Card.Title>
-                    <Badge bg="secondary">
-                      {project.userRoleInProject === "creator" ? "Creator" : project.userRoleInProject === "manager" ? "Manager" : "Membru"}
-                    </Badge>
-                  </div>
-                  <small className="text-muted">Prioritate: {formatPriority(project.priority)}</small>
-                </Card.Body>
-              </Card>
-            ))
-          )}
+          <Card className="h-100 shadow-sm border-0">
+            <Card.Header className="bg-white border-0 pt-3 pb-0 d-flex justify-content-between align-items-center">
+               <h5 className="mb-0">Proiecte recente</h5>
+               <Button variant="link" className="p-0 small text-decoration-none" onClick={() => router.push("/my-projects")}>
+                  Vezi toate
+               </Button>
+            </Card.Header>
+            <Card.Body>
+              <div 
+                className="pe-2"
+                style={{ maxHeight: "350px", overflowY: "auto", scrollbarWidth: "thin" }}
+              >
+                {projects.length === 0 ? (
+                    <Alert variant="light" className="border text-center">Nu ești încă asociat cu niciun proiect.</Alert>
+                ) : (
+                    projects.map((project) => {
+                        // 1. Filtrăm task-urile acestui proiect
+                        const pTasks = tasks.filter(t => t.projectId === project.id);
+                        
+                        // 2. Calculăm TOATE statusurile individual
+                        const notStarted = pTasks.filter(t => t.status === 'not_started').length;
+                        const inProgress = pTasks.filter(t => t.status === 'in_progress').length;
+                        const stuck = pTasks.filter(t => t.status === 'stuck').length;
+                        const inTesting = pTasks.filter(t => t.status === 'in_testing').length;
+                        const completed = pTasks.filter(t => t.status === 'completed').length;
+                        
+                        return (
+                            <Card key={project.id} className="mb-3 shadow-sm border-0 bg-light" style={{ cursor: "pointer" }} onClick={() => router.push(`/projects/${project.id}`)}>
+                                <Card.Body className="p-3">
+                                    {/* Header Card Proiect (Rămâne neschimbat) */}
+                                    <div className="d-flex justify-content-between align-items-start mb-2">
+                                        <div>
+                                            {/* Titlu negru și îngroșat */}
+                                            <Card.Title className="h6 mb-1 text-dark fw-bold">
+                                                {project.name}
+                                            </Card.Title>
+                                            
+                                            <div className="d-flex gap-2 align-items-center">
+                                                <Badge bg="secondary" style={{fontSize: '0.65rem', fontWeight: 'normal'}}>
+                                                    {project.userRoleInProject === "creator" ? "Creator" : project.userRoleInProject === "manager" ? "Manager" : "Membru"}
+                                                </Badge>
+                                                {project.dueDate && (
+                                                    <small className={`d-flex align-items-center ${new Date(project.dueDate) < new Date() ? "text-danger fw-bold" : "text-muted"}`}>
+                                                        <i className="bi bi-calendar-event me-1"></i> 
+                                                        Deadline: {new Date(project.dueDate).toLocaleDateString()}
+                                                    </small>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <Badge bg={formatPriority(project.priority) === 'High' ? 'danger' : formatPriority(project.priority) === 'Medium' ? 'warning' : 'success'}>
+                                            {formatPriority(project.priority)}
+                                        </Badge>
+                                    </div>
+
+                                    <hr className="my-2 opacity-25"/>
+
+                                    {/* --- SUMAR DETALIAT STATUSURI --- */}
+                                    <div className="d-flex flex-wrap align-items-center gap-3 small text-muted mt-2" style={{fontSize: '0.75rem'}}>
+                                        
+                                        {/* Neînceput */}
+                                        <div className="d-flex align-items-center" title="Neînceput">
+                                            <span style={{color: '#6c757d'}}>●</span>&nbsp;
+                                            {notStarted} <span className="d-none d-sm-inline ms-1">Noi</span>
+                                        </div>
+
+                                        {/* În Lucru */}
+                                        <div className="d-flex align-items-center" title="În Lucru">
+                                            <span className="text-primary">●</span>&nbsp;
+                                            {inProgress} <span className="d-none d-sm-inline ms-1">Lucru</span>
+                                        </div>
+
+                                        {/* Blocat */}
+                                        <div className="d-flex align-items-center" title="Blocat">
+                                            <span className={stuck > 0 ? "text-danger fw-bold" : "text-muted"}>●</span>&nbsp;
+                                            <span className={stuck > 0 ? "text-danger fw-bold" : ""}>{stuck} <span className="d-none d-sm-inline ms-1">Blocat</span></span>
+                                        </div>
+
+                                        {/* În Testare */}
+                                        <div className="d-flex align-items-center" title="În Testare">
+                                            <span className="text-warning">●</span>&nbsp;
+                                            {inTesting} <span className="d-none d-sm-inline ms-1">Test</span>
+                                        </div>
+
+                                        {/* Finalizat */}
+                                        <div className="d-flex align-items-center ms-auto" title="Finalizat">
+                                            <span className="text-success">●</span>&nbsp;
+                                            <strong>{completed}</strong> <span className="d-none d-sm-inline ms-1">Gata</span>
+                                        </div>
+
+                                    </div>
+                                </Card.Body>
+                            </Card>
+                        );
+                    })
+                )}
+              </div>
+            </Card.Body>
+          </Card>
         </Col>
 
+        {/* --- COLOANA TASK-URI CU SCROLL --- */}
         <Col md={6}>
-            <div className="d-flex justify-content-between align-items-center mb-2">
-            <h2 className="h5 mb-0">Taskurile mele recente</h2>
-            <Button variant="link" className="p-0 small" onClick={() => router.push("/my-tasks")}>
-              Vezi toate
-            </Button>
-          </div>
-          {tasks.length === 0 ? (
-            <Alert variant="light" className="border">Nu ai încă taskuri asignate.</Alert>
-          ) : (
-            tasks.slice(0, 5).map((task) => (
-              <Card key={task.id} className="mb-2 shadow-sm border-0">
-                <Card.Body>
-                  <div className="d-flex justify-content-between align-items-start mb-1">
-                    <Card.Title className="h6 mb-0">{task.title}</Card.Title>
-                    <Badge bg={getStatusVariant(task.status)}>{getStatusLabel(task.status)}</Badge>
-                  </div>
-                  <small className="text-muted">Proiect: {task.project?.name || `#${task.projectId}`}</small>
-                </Card.Body>
-              </Card>
-            ))
-          )}
+           <Card className="h-100 shadow-sm border-0">
+            <Card.Header className="bg-white border-0 pt-3 pb-0 d-flex justify-content-between align-items-center">
+               <h5 className="mb-0">Taskurile mele recente</h5>
+               <Button variant="link" className="p-0 small text-decoration-none" onClick={() => router.push("/my-tasks")}>
+                  Vezi toate
+               </Button>
+            </Card.Header>
+            <Card.Body>
+              {/* CONTAINER SCROLL TASK-URI */}
+              <div 
+                className="pe-2"
+                style={{ 
+                    maxHeight: "350px", // Aceeași înălțime ca la proiecte
+                    overflowY: "auto", 
+                    scrollbarWidth: "thin"
+                }}
+              >
+                  {tasks.length === 0 ? (
+                    <Alert variant="light" className="border text-center">Nu există task-uri de afișat.</Alert>
+                  ) : (
+                    // Scoatem .slice(0, 5) ca să vedem mai multe prin scroll
+                    tasks.map((task) => (
+                      <Card key={task.id} className="mb-2 shadow-sm border-0 bg-light">
+                        <Card.Body className="p-3">
+                          <div className="d-flex justify-content-between align-items-start mb-1">
+                            <span className="fw-bold text-dark" style={{fontSize: '0.95rem'}}>{task.title}</span>
+                            <Badge bg={getStatusVariant(task.status)} style={{minWidth: '70px'}}>{getStatusLabel(task.status)}</Badge>
+                          </div>
+                          <div className="d-flex justify-content-between align-items-center mt-2">
+                             <small className="text-muted fst-italic">
+                                {task.project?.name || `#${task.projectId}`}
+                             </small>
+                             {task.dueDate && (
+                                <small className={new Date(task.dueDate) < new Date() ? "text-danger fw-bold" : "text-muted"}>
+                                   {new Date(task.dueDate).toLocaleDateString()}
+                                </small>
+                             )}
+                          </div>
+                        </Card.Body>
+                      </Card>
+                    ))
+                  )}
+              </div>
+            </Card.Body>
+          </Card>
         </Col>
       </Row>
     </Container>
