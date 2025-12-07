@@ -1,4 +1,5 @@
 export interface UserProfileData {
+  id: number;
   firstName: string;
   role: string;
   email: string;

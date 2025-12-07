@@ -118,6 +118,7 @@ router.post(
   authMiddleware,
   assignTaskToMemberValidator,
   async (req: any, res: any) => {
+    // 1. Validare erori
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ errors: errors.array() });
@@ -132,20 +133,18 @@ router.post(
     };
 
     try {
-      // 1) Verifică dacă task-ul există
+      // 2. Verificări existență (Task, Proiect)
       const task = await Task.findByPk(taskId);
       if (!task) {
         return res.status(404).json({ error: "Task-ul nu există." });
       }
 
-      // 2) Ia proiectul din task
       const project = await Project.findByPk(task.projectId);
       if (!project) {
-        return res
-          .status(404)
-          .json({ error: "Proiectul asociat task-ului nu există." });
+        return res.status(404).json({ error: "Proiectul nu există." });
       }
 
+      // 3. Verificări Permisiuni (Doar Creatorul sau Managerul pot asigna)
       const isProjectCreator = Number(project.createdBy) === loggedInUserId;
       const managerMembership = await ProjectMembership.findOne({
         where: {
@@ -155,69 +154,169 @@ router.post(
         },
       });
 
-      const isProjectManager = !!managerMembership;
-      if (!isProjectCreator && !isProjectManager) {
+      if (!isProjectCreator && !managerMembership) {
         return res.status(403).json({
-          error:
-            "Nu ai permisiunea să asignezi task-uri. Doar creatorul proiectului sau un manager al proiectului poate face acest lucru.",
+          error: "Nu ai permisiunea să asignezi task-uri.",
         });
       }
 
-      // 4) Verifică dacă membrul selectat există
-      const member = await User.findByPk(memberId);
-      if (!member) {
-        return res.status(400).json({ error: "Utilizatorul nu există." });
+      // 4. Verificăm dacă membrul țintă există și e în proiect
+      // (Dacă memberId e null/0, înseamnă dez-asignare, deci sărim pasul)
+      if (memberId) {
+          const membership = await ProjectMembership.findOne({
+            where: { projectId: project.id, userId: memberId },
+          });
+          if (!membership) {
+            return res.status(400).json({ error: "Utilizatorul selectat nu face parte din acest proiect." });
+          }
       }
 
-      // 5) Verifică dacă membrul este parte a proiectului
-      const membership = await ProjectMembership.findOne({
-        where: {
-          projectId: project.id,
-          userId: memberId,
-        },
-      });
-
-      if (!membership) {
-        return res.status(400).json({
-          error: "Utilizatorul selectat nu face parte din acest proiect.",
-        });
-      }
-
-      // 6) Asignează task-ul
-      task.assignedTo = memberId;
+      // 5. SALVARE EFECTIVĂ A ASIGNĂRII
+      task.assignedTo = memberId || null; // Dacă e 0 sau null, devine null în DB
       task.assignedBy = loggedInUserId;
       await task.save();
 
-      // 7) Creează notificarea
-      const assignerDetails = await User.findByPk(loggedInUserId, {
-        attributes: ["firstName", "lastName"],
-      });
+      // 6. Notificare (Opțională - nu blochează asignarea dacă eșuează)
+      if (memberId && memberId !== loggedInUserId) {
+          try {
+            const assigner = await User.findByPk(loggedInUserId);
+            const assignerName = assigner ? `${assigner.firstName} ${assigner.lastName}` : "Un Manager";
 
-      const assignerName = assignerDetails
-        ? `${assignerDetails.firstName} ${assignerDetails.lastName}`
-        : "Un Manager";
+            if (Notification) {
+                await Notification.create({
+                  userId: memberId,
+                  message: `Task-ul "${task.title}" ți-a fost asignat de ${assignerName}.`,
+                  notificationType: "task_assigned",
+                  isRead: false,
+                  // FIX CRITIC PENTRU EROAREA 500:
+                  // Punem data curentă pentru că DB-ul tău nu acceptă NULL la readAt
+                  readAt: new Date(), 
+                });
+            }
+          } catch (notifError) {
+            console.warn("Eroare la trimiterea notificării (ignorat):", notifError);
+          }
+      }
 
-      const notificationMessage = `Task-ul "${task.title}" din proiectul ${project.name} ți-a fost asignat de ${assignerName}.`;
-
-      await Notification.create({
-        userId: memberId,
-        message: notificationMessage,
-        notificationType: "task_assigned",
-        isRead: false,
-        readAt: null,
-      });
-
-      // 8) Răspuns
+      // 7. Răspuns final cu succes
       return res.status(200).json({
-        message: "Task asignat cu succes. Notificare trimisă noului Assignee.",
+        message: "Task asignat cu succes.",
         task,
       });
+
     } catch (error) {
-      console.error("Eroare la asignarea task-ului:", error);
-      return res.status(500).json({ error: "Eroare server" });
+      console.error("Eroare server assign-task:", error);
+      return res.status(500).json({ error: "Eroare server." });
     }
   }
 );
+
+// Versiunea veche - eroare la notificare din cauza câmpului readAt care nu accepta NULL
+// router.post(
+//   "/assign-task",
+//   authMiddleware,
+//   assignTaskToMemberValidator,
+//   async (req: any, res: any) => {
+//     const errors = validationResult(req);
+//     if (!errors.isEmpty()) {
+//       return res.status(400).json({ errors: errors.array() });
+//     }
+
+//     const loggedInUserId = Number(req.user.id);
+//     const { taskId, memberId } = matchedData(req, {
+//       locations: ["body"],
+//     }) as {
+//       taskId: number;
+//       memberId: number;
+//     };
+
+//     try {
+//       // 1) Verifică dacă task-ul există
+//       const task = await Task.findByPk(taskId);
+//       if (!task) {
+//         return res.status(404).json({ error: "Task-ul nu există." });
+//       }
+
+//       // 2) Ia proiectul din task
+//       const project = await Project.findByPk(task.projectId);
+//       if (!project) {
+//         return res
+//           .status(404)
+//           .json({ error: "Proiectul asociat task-ului nu există." });
+//       }
+
+//       const isProjectCreator = Number(project.createdBy) === loggedInUserId;
+//       const managerMembership = await ProjectMembership.findOne({
+//         where: {
+//           projectId: project.id,
+//           userId: loggedInUserId,
+//           userRoleInProject: "manager",
+//         },
+//       });
+
+//       const isProjectManager = !!managerMembership;
+//       if (!isProjectCreator && !isProjectManager) {
+//         return res.status(403).json({
+//           error:
+//             "Nu ai permisiunea să asignezi task-uri. Doar creatorul proiectului sau un manager al proiectului poate face acest lucru.",
+//         });
+//       }
+
+//       // 4) Verifică dacă membrul selectat există
+//       const member = await User.findByPk(memberId);
+//       if (!member) {
+//         return res.status(400).json({ error: "Utilizatorul nu există." });
+//       }
+
+//       // 5) Verifică dacă membrul este parte a proiectului
+//       const membership = await ProjectMembership.findOne({
+//         where: {
+//           projectId: project.id,
+//           userId: memberId,
+//         },
+//       });
+
+//       if (!membership) {
+//         return res.status(400).json({
+//           error: "Utilizatorul selectat nu face parte din acest proiect.",
+//         });
+//       }
+
+//       // 6) Asignează task-ul
+//       task.assignedTo = memberId;
+//       task.assignedBy = loggedInUserId;
+//       await task.save();
+
+//       // 7) Creează notificarea
+//       const assignerDetails = await User.findByPk(loggedInUserId, {
+//         attributes: ["firstName", "lastName"],
+//       });
+
+//       const assignerName = assignerDetails
+//         ? `${assignerDetails.firstName} ${assignerDetails.lastName}`
+//         : "Un Manager";
+
+//       const notificationMessage = `Task-ul "${task.title}" din proiectul ${project.name} ți-a fost asignat de ${assignerName}.`;
+
+//       await Notification.create({
+//         userId: memberId,
+//         message: notificationMessage,
+//         notificationType: "task_assigned",
+//         isRead: false,
+//         readAt: null,
+//       });
+
+//       // 8) Răspuns
+//       return res.status(200).json({
+//         message: "Task asignat cu succes. Notificare trimisă noului Assignee.",
+//         task,
+//       });
+//     } catch (error) {
+//       console.error("Eroare la asignarea task-ului:", error);
+//       return res.status(500).json({ error: "Eroare server" });
+//     }
+//   }
+// );
 
 router.get("/my-tasks", authMiddleware, myTasksFilterValidator, async (req: any, res: any) => {
     const userId = req.user.id;
