@@ -5,6 +5,7 @@ import {
   addTaskValidator,
   assignTaskToMemberValidator,
   myTasksFilterValidator
+  , editTaskValidator
 } from "../validators/taskValidators";
 import authMiddleware from "../../middleware/authMiddleware";
 import { Project } from "../../models/projects.model";
@@ -465,6 +466,132 @@ router.put("/:taskId", authMiddleware, async (req: any, res: any) => {
     res.status(500).json({ error: "Eroare server" });
   }
 });
+
+router.put(
+  "/edit-task/:taskId",
+  authMiddleware,
+  editTaskValidator, // îl creezi la fel ca addTaskValidator, dar toate câmpurile opționale
+  async (req: any, res: any) => {
+
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const taskId = Number(req.params.taskId);
+    const userId = Number(req.user.id);
+
+    const {
+      title,
+      description,
+      status,
+      priority,
+      storyPointEstimate,
+      dueDate,
+      assignedTo,
+      sprintId,
+    } = matchedData(req, { locations: ["body"] }) as {
+      title?: string;
+      description?: string;
+      status?: "not_started" | "in_progress" | "stuck" | "in_testing" | "completed";
+      priority?: "low" | "medium" | "high";
+      storyPointEstimate?: number;
+      dueDate?: string;
+      assignedTo?: number;
+      sprintId?: number;
+    };
+
+    try {
+      // 1) Verificăm task-ul
+      const task = await Task.findByPk(taskId);
+      if (!task) {
+        return res.status(404).json({ error: "Task-ul nu există." });
+      }
+
+      // 2) Verificăm proiectul
+      const project = await Project.findByPk(task.projectId);
+      if (!project) {
+        return res.status(404).json({ error: "Proiectul nu există." });
+      }
+
+      // 3) Permisiuni
+      const isProjectCreator = Number(project.createdBy) === userId;
+
+      const managerMembership = await ProjectMembership.findOne({
+        where: {
+          projectId: project.id,
+          userId: userId,
+          userRoleInProject: "manager",
+        },
+      });
+
+      if (!isProjectCreator && !managerMembership) {
+        return res.status(403).json({
+          error: "Nu ai permisiunea să editezi un task în acest proiect.",
+        });
+      }
+
+      // 4) Validare Sprint nou (dacă e trimis)
+      if (sprintId) {
+        const sprint = await Sprint.findByPk(sprintId);
+        if (!sprint || sprint.projectId !== project.id) {
+          return res.status(400).json({
+            error: "Sprintul specificat nu există în acest proiect.",
+          });
+        }
+      }
+
+      if (title !== undefined) task.title = title;
+if (description !== undefined) task.description = description;
+if (status !== undefined) task.status = status;
+if (priority !== undefined) task.priority = priority;
+if (storyPointEstimate !== undefined)
+  task.storyPointEstimate = storyPointEstimate;
+if (sprintId !== undefined) task.sprintId = sprintId;
+
+if (dueDate !== undefined) {
+  task.dueDate = dueDate ? new Date(dueDate) : null;
+}
+
+// 6) Validare user asignat (dacă este trimis)
+if (assignedTo !== undefined) {
+  if (assignedTo === null || assignedTo === 0) {
+    task.assignedTo = null;
+  } else {
+    const memberExists = await User.findByPk(assignedTo);
+    if (!memberExists) {
+      return res.status(400).json({
+        error: "Utilizatorul specificat pentru asignare nu există.",
+      });
+    }
+
+    const isInProject = await ProjectMembership.findOne({
+      where: { projectId: project.id, userId: assignedTo },
+    });
+
+    if (!isInProject) {
+      return res.status(400).json({
+        error: "Utilizatorul nu face parte din acest proiect.",
+      });
+    }
+
+    task.assignedTo = assignedTo;
+  }
+}
+
+await task.save();
+
+      return res.status(200).json({
+        message: "Task editat cu succes.",
+        task,
+      });
+    } catch (error) {
+      console.error("Eroare server edit-task:", error);
+      return res.status(500).json({ error: "Eroare server." });
+    }
+  }
+);
+
 
 router.delete("/:taskId", authMiddleware, async (req: any, res: any) => {
   const { taskId } = req.params;

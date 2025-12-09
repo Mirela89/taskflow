@@ -77,3 +77,16 @@ export const myTasksFilterValidator = [
     .withMessage("isFavorite trebuie să fie boolean")
     .toBoolean(),
 ];
+
+export const editTaskValidator = [
+  body("title").optional().isString().isLength({ min: 1 }),
+  body("description").optional().isString(),
+  body("status")
+    .optional()
+    .isIn(["not_started", "in_progress", "stuck", "in_testing", "completed"]),
+  body("priority").optional().isIn(["low", "medium", "high"]),
+  body("storyPointEstimate").optional().isNumeric(),
+  body("dueDate").optional().isISO8601(),
+  body("assignedTo").optional().isNumeric(),
+  body("sprintId").optional().isNumeric(),
+];
