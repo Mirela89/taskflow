@@ -6,6 +6,7 @@ import type { NextPage } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import axios from "@/lib/axios";
+import { formatDate, isPast } from "@/lib/dateFormat";
 import {
   Container,
   Row,
@@ -133,6 +134,9 @@ const HomePage: NextPage = () => {
   }
 
   const isLoading = userLoading || loadingData;
+  const canSeeTeamTasks = projects.some(
+    (p) => p.userRoleInProject === "manager" || p.userRoleInProject === "creator"
+  );
 
   // ---- LOGICA STATISTICI ----
   const countByStatus = (status: TaskStatus) => tasks.filter((t) => t.status === status).length;
@@ -169,9 +173,9 @@ const HomePage: NextPage = () => {
 
   const formatPriority = (p: Project["priority"]) => {
     if (!p) return "Nespecificată";
-    if (p === "low") return "Low";
-    if (p === "medium") return "Medium";
-    return "High";
+    if (p === "low") return "Scăzută";
+    if (p === "medium") return "Mediu";
+    return "Ridicată";
   };
 
   // 1) Vedere pentru utilizator NEAUTENTIFICAT
@@ -261,7 +265,9 @@ const HomePage: NextPage = () => {
             <Card.Body>
               <div className="d-flex justify-content-between align-items-center">
                 <div>
-                    <Card.Title className="mb-1 text-success">Total Task-uri Vizibile</Card.Title>
+                    <Card.Title className="mb-1 text-success">
+                      {canSeeTeamTasks ? "Total task-uri vizibile" : "Total task-uri ale mele"}
+                    </Card.Title>
                     <Card.Text className="display-5 fw-bold mb-0">
                         {tasks.length}
                     </Card.Text>
@@ -274,7 +280,9 @@ const HomePage: NextPage = () => {
                   size="sm"
                   onClick={() => router.push("/my-tasks")}
                 >
-                  Vezi toate taskurile
+                  {canSeeTeamTasks
+                    ? "Vezi task-urile mele și ale echipei"
+                    : "Vezi task-urile mele"}
                 </Button>
               </div>
             </Card.Body>
@@ -312,7 +320,7 @@ const HomePage: NextPage = () => {
             <Card.Header className="bg-white border-0 pt-3 pb-0 d-flex justify-content-between align-items-center">
                <h5 className="mb-0">Proiecte recente</h5>
                <Button variant="link" className="p-0 small text-decoration-none" onClick={() => router.push("/my-projects")}>
-                  Vezi toate
+                  Vezi toate proiectele
                </Button>
             </Card.Header>
             <Card.Body>
@@ -350,15 +358,25 @@ const HomePage: NextPage = () => {
                                                     {project.userRoleInProject === "creator" ? "Creator" : project.userRoleInProject === "manager" ? "Manager" : "Membru"}
                                                 </Badge>
                                                 {project.dueDate && (
-                                                    <small className={`d-flex align-items-center ${new Date(project.dueDate) < new Date() ? "text-danger fw-bold" : "text-muted"}`}>
+                                                    <small className={`d-flex align-items-center ${isPast(project.dueDate) ? "text-danger fw-bold" : "text-muted"}`}>
                                                         <i className="bi bi-calendar-event me-1"></i> 
-                                                        Deadline: {new Date(project.dueDate).toLocaleDateString()}
+                                                        Deadline: {formatDate(project.dueDate)}
                                                     </small>
                                                 )}
                                             </div>
                                         </div>
-                                        <Badge bg={formatPriority(project.priority) === 'High' ? 'danger' : formatPriority(project.priority) === 'Medium' ? 'warning' : 'success'}>
-                                            {formatPriority(project.priority)}
+                                        <Badge
+                                          bg={
+                                            !project.priority
+                                              ? "secondary"
+                                              : project.priority === "high"
+                                                ? "danger"
+                                                : project.priority === "medium"
+                                                  ? "warning"
+                                                  : "success"
+                                          }
+                                        >
+                                          {formatPriority(project.priority)}
                                         </Badge>
                                     </div>
 
@@ -412,9 +430,15 @@ const HomePage: NextPage = () => {
         <Col md={6}>
            <Card className="h-100 shadow-sm border-0">
             <Card.Header className="bg-white border-0 pt-3 pb-0 d-flex justify-content-between align-items-center">
-               <h5 className="mb-0">Taskurile mele recente</h5>
+               <h5 className="mb-0">
+                 {canSeeTeamTasks
+                   ? "Task-urile mele și ale echipei"
+                   : "Task-urile mele"}
+               </h5>
                <Button variant="link" className="p-0 small text-decoration-none" onClick={() => router.push("/my-tasks")}>
-                  Vezi toate
+                  {canSeeTeamTasks
+                    ? "Vezi task-urile mele și ale echipei"
+                    : "Vezi task-urile mele"}
                </Button>
             </Card.Header>
             <Card.Body>
@@ -436,7 +460,7 @@ const HomePage: NextPage = () => {
                         <Card.Body className="p-3">
                           <div className="d-flex justify-content-between align-items-start mb-1">
                             <Link
-                              href={`/task/${task.id}`}
+                              href={`/task/${task.id}?projectId=${task.projectId}`}
                               className="text-decoration-none fw-bold text-dark"
                               style={{ fontSize: "0.95rem" }}
                             >
@@ -449,8 +473,8 @@ const HomePage: NextPage = () => {
                                 {task.project?.name || `#${task.projectId}`}
                              </small>
                              {task.dueDate && (
-                                <small className={new Date(task.dueDate) < new Date() ? "text-danger fw-bold" : "text-muted"}>
-                                   {new Date(task.dueDate).toLocaleDateString()}
+                                <small className={isPast(task.dueDate) ? "text-danger fw-bold" : "text-muted"}>
+                                   {formatDate(task.dueDate)}
                                 </small>
                              )}
                           </div>

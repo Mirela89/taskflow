@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { NextPage } from "next";
 import { useRouter } from "next/navigation";
 import axios from "@/lib/axios";
+import { formatDate } from "@/lib/dateFormat";
 import {
   Container,
   Row,
@@ -123,9 +124,9 @@ const MyProjectsPage: NextPage = () => {
 
   const formatPriority = (p: Project["priority"]) => {
     if (!p) return "Nespecificată";
-    if (p === "low") return "Low";
-    if (p === "medium") return "Medium";
-    return "High";
+    if (p === "low") return "Scăzută";
+    if (p === "medium") return "Mediu";
+    return "Ridicată";
   };
 
   // Încarcă membrii proiectului dacă nu i-am încărcat deja
@@ -357,7 +358,7 @@ const MyProjectsPage: NextPage = () => {
                       {project.dueDate && (
                         <span>
                           Deadline:{" "}
-                          {new Date(project.dueDate).toLocaleDateString()}
+                          {formatDate(project.dueDate)}
                         </span>
                       )}
                     </div>
@@ -537,9 +538,9 @@ const MyProjectsPage: NextPage = () => {
                                   }
                                 >
                                   <option value="">Selectează...</option>
-                                  <option value="low">Low</option>
-                                  <option value="medium">Medium</option>
-                                  <option value="high">High</option>
+                                  <option value="low">Scăzută</option>
+                                  <option value="medium">Mediu</option>
+                                  <option value="high">Ridicată</option>
                                 </Form.Select>
                               </Form.Group>
                             </Col>

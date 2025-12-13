@@ -163,9 +163,9 @@ const CreateProjectPage: NextPage = () => {
                   <BootstrapForm.Label>Prioritate</BootstrapForm.Label>
                   <Field as="select" name="priority" className="form-control">
                     <option value="">Selectează...</option>
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
+                    <option value="low">Scăzută</option>
+                    <option value="medium">Mediu</option>
+                    <option value="high">Ridicată</option>
                   </Field>
                   <div className="text-danger small">
                     <ErrorMessage name="priority" />

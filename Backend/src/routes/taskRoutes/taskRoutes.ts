@@ -13,6 +13,7 @@ import { Sprint } from "../../models/sprints.model";
 import { Task } from "../../models/tasks.model";
 import { ProjectMembership } from "../../models/projectMemberships.model";
 import { FavoriteItem } from "../../models/favorites.model";
+import { Comment } from "../../models/comments.model";
 import { User } from "../../models/users.model";
 import { Notification } from "../../models/notifications.model";  
 
@@ -628,11 +629,9 @@ router.delete("/:taskId", authMiddleware, async (req: any, res: any) => {
       });
     }
 
+    await FavoriteItem.destroy({ where: { taskId: taskId } });
+    await Comment.destroy({ where: { taskId: taskId } });
     await task.destroy();
-
-    await FavoriteItem.destroy({
-      where: { taskId: taskId },
-    });
 
     return res.status(200).json({
       message: `Task-ul cu ID-ul ${taskId} a fost șters cu succes.`,

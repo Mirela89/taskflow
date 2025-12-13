@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import axios from "@/lib/axios";
 import { useUser } from "@/contexts/UserContext";
+import { formatDateTime } from "@/lib/dateFormat";
 
 import {
     Container,
@@ -135,13 +136,6 @@ export default function AdminProjectsPage() {
     const handlePageChange = (newPage: number) => {
         if (newPage < 1 || newPage > totalPages || newPage === page) return;
         setPage(newPage);
-    };
-
-    const formatDate = (value?: string) => {
-        if (!value) return "–";
-        const d = new Date(value);
-        if (Number.isNaN(d.getTime())) return "–";
-        return d.toLocaleString();
     };
 
     const getProjectTitle = (p: AdminProject) =>
@@ -279,12 +273,12 @@ export default function AdminProjectsPage() {
                                                 {p.creatorEmail ?? <span className="fst-italic">necunoscut</span>}
                                             </div>
                                             <div>
-                                                <strong>Creat la:</strong> {formatDate(p.createdAt)}
+                                                <strong>Creat la:</strong> {formatDateTime(p.createdAt)}
                                             </div>
                                             {p.updatedAt && (
                                                 <div>
                                                     <strong>Ultima modificare:</strong>{" "}
-                                                    {formatDate(p.updatedAt)}
+                                                    {formatDateTime(p.updatedAt)}
                                                 </div>
                                             )}
                                         </div>

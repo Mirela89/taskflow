@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import axios from "@/lib/axios";
+import { taskPriorityLabel, taskStatusLabel } from "@/lib/taskLabels";
+import { formatDate } from "@/lib/dateFormat";
 import { useParams, useRouter } from "next/navigation";
 import {
     Spinner,
@@ -92,9 +94,6 @@ interface ProjectProgressResponse {
         unestimatedTasks: number;
     };
 }
-
-const formatDate = (value?: string) =>
-    value ? new Date(value).toLocaleDateString("ro-RO") : "-";
 
 const priorityVariant = (p: string) => {
     switch (p) {
@@ -584,21 +583,21 @@ export default function ProjectDetails() {
                                                 }`}
                                             onClick={() => setPriorityFilter("low")}
                                         >
-                                            Low
+                                            Scăzută
                                         </button>
                                         <button
                                             className={`filter-chip ${priorityFilter === "medium" ? "filter-chip--active" : ""
                                                 }`}
                                             onClick={() => setPriorityFilter("medium")}
                                         >
-                                            Medium
+                                            Mediu
                                         </button>
                                         <button
                                             className={`filter-chip ${priorityFilter === "high" ? "filter-chip--active" : ""
                                                 }`}
                                             onClick={() => setPriorityFilter("high")}
                                         >
-                                            High
+                                            Ridicată
                                         </button>
                                     </div>
                                 </div>
@@ -616,7 +615,7 @@ export default function ProjectDetails() {
                                             <div className="d-flex align-items-center gap-2">
                                                 <FaRegStickyNote className="text-muted" />
                                                 <Link
-                                                    href={`/task/${task.id}`}
+                                                    href={`/task/${task.id}?projectId=${projectId}`}
                                                     className="text-decoration-none text-dark"
                                                 >
                                                     <span className="mb-0 fw-semibold">{task.title}</span>
@@ -628,7 +627,7 @@ export default function ProjectDetails() {
                                                 bg={statusVariant(task.status)}
                                                 className="text-capitalize"
                                             >
-                                                {task.status.replace("_", " ")}
+                                                {taskStatusLabel(task.status)}
                                             </Badge>
                                         </div>
 
@@ -643,7 +642,7 @@ export default function ProjectDetails() {
                                             <div className="d-flex align-items-center">
                                                 {priorityIcon(task.priority)}
                                                 <span className="me-1">Prioritate:</span>
-                                                <span className="text-capitalize">{task.priority}</span>
+                                                <span className="text-capitalize">{taskPriorityLabel(task.priority)}</span>
                                             </div>
 
                                             {/* Story points */}
