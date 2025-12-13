@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import type { NextPage } from "next";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import axios from "@/lib/axios";
 import {
@@ -431,10 +432,16 @@ const HomePage: NextPage = () => {
                   ) : (
                     // Scoatem .slice(0, 5) ca să vedem mai multe prin scroll
                     tasks.map((task) => (
-                      <Card key={task.id} className="mb-2 shadow-sm border-0 bg-light">
+                        <Card key={task.id} className="mb-2 shadow-sm border-0 bg-light">
                         <Card.Body className="p-3">
                           <div className="d-flex justify-content-between align-items-start mb-1">
-                            <span className="fw-bold text-dark" style={{fontSize: '0.95rem'}}>{task.title}</span>
+                            <Link
+                              href={`/task/${task.id}`}
+                              className="text-decoration-none fw-bold text-dark"
+                              style={{ fontSize: "0.95rem" }}
+                            >
+                              {task.title}
+                            </Link>
                             <Badge bg={getStatusVariant(task.status)} style={{minWidth: '70px'}}>{getStatusLabel(task.status)}</Badge>
                           </div>
                           <div className="d-flex justify-content-between align-items-center mt-2">

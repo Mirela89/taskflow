@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import axios from "@/lib/axios";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -614,7 +615,12 @@ export default function ProjectDetails() {
                                         <div className="d-flex justify-content-between align-items-start mb-1">
                                             <div className="d-flex align-items-center gap-2">
                                                 <FaRegStickyNote className="text-muted" />
-                                                <h6 className="mb-0">{task.title}</h6>
+                                                <Link
+                                                    href={`/task/${task.id}`}
+                                                    className="text-decoration-none text-dark"
+                                                >
+                                                    <span className="mb-0 fw-semibold">{task.title}</span>
+                                                </Link>
                                             </div>
 
                                             <Badge

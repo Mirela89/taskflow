@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { NextPage } from "next";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import axios from "../../lib/axios";
 import {
@@ -30,6 +30,7 @@ import {
 } from "react-icons/fa";
 import { useUser } from "../../contexts/UserContext";
 import { toast } from "react-toastify";
+import { formatDate, formatDateTime } from "@/lib/dateFormat";
 
 export enum TaskStatus {
   NotStarted = "not_started",
@@ -52,6 +53,7 @@ interface Task {
   isFavorite?: boolean;
   assignedTo?: number;
   assignee?: {
+    id?: number;
     firstName: string;
     lastName: string;
   };
@@ -81,6 +83,7 @@ interface ProjectMember {
 const MyTasksPage: NextPage = () => {
   const { user, loading: userLoading } = useUser();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +103,17 @@ const MyTasksPage: NextPage = () => {
   const [assigningLoading, setAssigningLoading] = useState(false);
   const [deletingTaskId, setDeletingTaskId] = useState<number | null>(null);
 
+  const canSeeTeamTasks = Object.values(projectRoles).some(
+    (r) => r === "manager" || r === "creator"
+  );
+
+  const favoritesOnly = useMemo(() => {
+    const fav = searchParams.get("favorites");
+    return fav === "1" || fav === "true";
+  }, [searchParams]);
+
+  const visibleTasks = favoritesOnly ? tasks.filter((t) => t.isFavorite) : tasks;
+
   useEffect(() => {
     if (userLoading) return;
     if (!user) {
@@ -109,8 +123,10 @@ const MyTasksPage: NextPage = () => {
     const fetchAllData = async () => {
       try {
         setLoading(true);
-        const myTasksRes = await axios.get<{ tasks: Task[] }>("/tasks/my-tasks");
-        let allTasks = myTasksRes.data.tasks || [];
+        const myTasksRes = await axios.get<{ tasks: Task[] }>("/tasks/my-tasks", {
+          params: favoritesOnly ? { isFavorite: true } : undefined,
+        });
+        let allTasks: Task[] = myTasksRes.data.tasks || [];
         const myProjectsRes = await axios.get<{ projects: any[] }>("/project/my-projects");
         const allProjects = myProjectsRes.data.projects || [];
         const rolesMap: Record<number, string> = {};
@@ -118,35 +134,48 @@ const MyTasksPage: NextPage = () => {
           rolesMap[p.id] = p.userRoleInProject;
         });
         setProjectRoles(rolesMap);
-        const managedProjects = allProjects.filter(
-          (p) => p.userRoleInProject === "manager" || p.userRoleInProject === "creator"
-        );
-        if (managedProjects.length > 0) {
-          const projectPromises = managedProjects.map(p => axios.get(`/project/${p.id}`));
-          const projectResponses = await Promise.all(projectPromises);
-          projectResponses.forEach((res) => {
-            const projectData = res.data;
-            const projectTasks = projectData.tasks || [];
-            const projectName = projectData.project.name;
-            const formattedTasks: Task[] = projectTasks.map((t: any) => ({
-              ...t,
-              projectId: projectData.project.id,
-              project: { name: projectName },
-              assignee: t.assignee ? {
-                firstName: t.assignee.firstName,
-                lastName: t.assignee.lastName
-              } : undefined,
-            }));
-            allTasks = [...allTasks, ...formattedTasks];
-          });
+        // În modul "Favorite" ne bazăm strict pe filtrarea backend-ului
+        // ca să nu includem task-uri non-favorite în listă.
+        if (!favoritesOnly) {
+          const managedProjects = allProjects.filter(
+            (p) => p.userRoleInProject === "manager" || p.userRoleInProject === "creator"
+          );
+          if (managedProjects.length > 0) {
+            const projectPromises = managedProjects.map((p) =>
+              axios.get(`/project/${p.id}`)
+            );
+            const projectResponses = await Promise.all(projectPromises);
+            projectResponses.forEach((res) => {
+              const projectData = res.data;
+              const projectTasks = projectData.tasks || [];
+              const projectName = projectData.project.name;
+              const formattedTasks: Task[] = projectTasks.map((t: any) => ({
+                ...t,
+                projectId: projectData.project.id,
+                project: { name: projectName },
+                assignedTo: t.assignedTo ?? t.assignee?.id ?? undefined,
+                assignee: t.assignee
+                  ? {
+                      id: t.assignee.id,
+                      firstName: t.assignee.firstName,
+                      lastName: t.assignee.lastName,
+                    }
+                  : undefined,
+              }));
+              allTasks = [...allTasks, ...formattedTasks];
+            });
+          }
         }
         const uniqueTasksMap = new Map<number, Task>();
         allTasks.forEach(t => {
           const existing = uniqueTasksMap.get(t.id);
           if (existing) {
             uniqueTasksMap.set(t.id, {
+              ...existing,
               ...t,
-              isFavorite: existing.isFavorite || t.isFavorite
+              assignedTo: t.assignedTo ?? existing.assignedTo,
+              assignee: t.assignee ?? existing.assignee,
+              isFavorite: Boolean(existing.isFavorite) || Boolean(t.isFavorite),
             });
           } else {
             uniqueTasksMap.set(t.id, t);
@@ -162,7 +191,7 @@ const MyTasksPage: NextPage = () => {
       }
     };
     fetchAllData();
-  }, [user, userLoading, router]);
+  }, [favoritesOnly, user, userLoading, router]);
 
   const handleDeleteTask = async (task: Task) => {
     if (!confirm(`Ești sigur că vrei să ștergi task-ul "${task.title}"?`)) return;
@@ -210,6 +239,7 @@ const MyTasksPage: NextPage = () => {
         if (task.id === activeTaskForAssign.id) {
           const newAssignee = selectedMemberDetails
             ? {
+              id: selectedMemberDetails.userId,
               firstName: selectedMemberDetails.firstName,
               lastName: selectedMemberDetails.lastName
             }
@@ -259,32 +289,37 @@ const MyTasksPage: NextPage = () => {
   };
 
   const handleToggleFavorite = async (task: Task) => {
-  if (togglingFavoriteId === task.id) return;
-  
-  const userRole = projectRoles[task.projectId];
-  const canManage = userRole === 'manager' || userRole === 'creator';
-  
-  // Managerii NU pot interacționa cu favorite
-  if (canManage) {
-    toast.info("Doar userii obișnuiți pot adăuga task-uri la favorite.");
-    return;
-  }
-  
-  try {
-    setTogglingFavoriteId(task.id);
-    if (task.isFavorite) {
-      await axios.delete(`/tasks/favorites/${task.id}`);
-      toast.info("Task eliminat de la favorite.");
-    } else {
-      await axios.post(`/tasks/favorites/add`, { taskId: task.id });
-      toast.success("Task adăugat la favorite!");
+    if (togglingFavoriteId === task.id) return;
+    if (!user) {
+      toast.error("Trebuie să fii autentificat pentru a gestiona favoritele.");
+      return;
     }
-    setTasks((prev) => prev.map((t) => t.id === task.id ? { ...t, isFavorite: !t.isFavorite } : t));
-  } catch (err) {
-    toast.error("Eroare favorite.");
-  } finally {
-    setTogglingFavoriteId(null);
-  }
+
+    const userRole = projectRoles[task.projectId];
+    const canManage = userRole === "manager" || userRole === "creator";
+    const assignedUserId = task.assignedTo ?? task.assignee?.id ?? null;
+    const isAssignedToMe = assignedUserId != null && Number(assignedUserId) === Number(user.id);
+
+    if (canManage && !isAssignedToMe) {
+      toast.info("Poți adăuga la favorite doar task-urile asignate ție.");
+      return;
+    }
+
+    try {
+      setTogglingFavoriteId(task.id);
+      if (task.isFavorite) {
+        await axios.delete(`/tasks/favorites/${task.id}`);
+        toast.info("Task eliminat de la favorite.");
+      } else {
+        await axios.post(`/tasks/favorites/add`, { taskId: task.id });
+        toast.success("Task adăugat la favorite!");
+      }
+      setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, isFavorite: !t.isFavorite } : t)));
+    } catch (err) {
+      toast.error("Eroare favorite.");
+    } finally {
+      setTogglingFavoriteId(null);
+    }
 };
 
   const handleStatusChange = async (taskId: number, newStatus: string) => {
@@ -301,10 +336,10 @@ const MyTasksPage: NextPage = () => {
   };
 
   const formatPriority = (p: string) => {
-    if (p === "low") return <Badge bg="success">Low</Badge>;
-    if (p === "medium") return <Badge bg="warning" text="dark">Medium</Badge>;
-    if (p === "high") return <Badge bg="danger">High</Badge>;
-    return <Badge bg="secondary">Nespecificat</Badge>;
+    if (p === "low") return <Badge bg="success">Scăzută</Badge>;
+    if (p === "medium") return <Badge bg="warning" text="dark">Mediu</Badge>;
+    if (p === "high") return <Badge bg="danger">Ridicată</Badge>;
+    return <Badge bg="secondary">Nespecificată</Badge>;
   };
 
   const getBorderColor = (status: TaskStatus) => {
@@ -340,40 +375,81 @@ const MyTasksPage: NextPage = () => {
       </div>
       <Row className="mb-4">
         <Col>
-          <h2>Task-urile mele & ale Echipei</h2>
-          <p className="text-muted">Aici vezi task-urile tale și toate task-urile din proiectele administrate.</p>
+          <h2>
+            {canSeeTeamTasks ? "Task-urile mele și ale echipei" : "Task-urile mele"}
+          </h2>
+          <p className="text-muted">
+            {canSeeTeamTasks
+              ? "Aici vezi task-urile tale și toate task-urile din proiectele administrate."
+              : "Aici vezi task-urile asignate ție."}
+          </p>
+        </Col>
+        <Col xs="auto" className="d-flex align-items-start">
+          <div className="d-flex gap-2">
+            <Button
+              variant={favoritesOnly ? "outline-secondary" : "secondary"}
+              size="sm"
+              onClick={() => {
+                router.replace("/my-tasks");
+              }}
+            >
+              Toate
+            </Button>
+            <Button
+              variant={favoritesOnly ? "warning" : "outline-warning"}
+              size="sm"
+              onClick={() => {
+                router.replace("/my-tasks?favorites=1");
+              }}
+            >
+              Favorite
+            </Button>
+          </div>
         </Col>
       </Row>
       {error && <Alert variant="danger">{error}</Alert>}
-      {tasks.length === 0 && !error ? (
-        <Alert variant="info">Nu există task-uri vizibile momentan.</Alert>
+      {visibleTasks.length === 0 && !error ? (
+        <Alert variant="info">
+          {favoritesOnly
+            ? "Nu există task-uri favorite momentan."
+            : "Nu există task-uri vizibile momentan."}
+        </Alert>
       ) : (
         <Row>
-          {tasks
+          {visibleTasks
   .sort((a, b) => (b.isFavorite === a.isFavorite ? 0 : b.isFavorite ? 1 : -1))
   .map((task) => {
     const userRole = projectRoles[task.projectId];
-    const canManage = userRole === 'manager' || userRole === 'creator';
-    
-    // Verifică dacă utilizatorul curent este asignat la acest task
-    const isAssignedToMe = task.assignedTo === user?.id;
-    
-    // Managerii văd steluța DOAR dacă sunt asignati la task
-    // Userii (non-manageri) o vad permanent
-    const canSeeFavorite = !canManage;
+    const canManage = userRole === "manager" || userRole === "creator";
+    const assignedUserId = task.assignedTo ?? task.assignee?.id ?? null;
+    const isAssignedToMe =
+      assignedUserId != null && user?.id != null && Number(assignedUserId) === Number(user.id);
+    const canSeeFavorite = !canManage || isAssignedToMe;
 
     return (
       <Col md={6} lg={4} className="mb-4" key={task.id}>
         <Card
           className="h-100 shadow-sm"
-          style={{ borderTop: `4px solid ${getBorderColor(task.status)}` }}
+          style={{ borderTop: `4px solid ${getBorderColor(task.status)}`, cursor: "pointer" }}
+          role="button"
+          tabIndex={0}
+          onClick={() => router.push(`/task/${task.id}?projectId=${task.projectId}`)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              router.push(`/task/${task.id}?projectId=${task.projectId}`);
+            }
+          }}
         >
           <Card.Header className="d-flex justify-content-between align-items-center bg-white">
             <div className="d-flex align-items-center gap-2">
-              {/* STAR - condiționat de canSeeFavorite */}
+              {/* STAR - pentru membri: mereu; pentru manager/creator: doar dacă e asignat mie */}
               {canSeeFavorite && (
                 <div
-                  onClick={() => handleToggleFavorite(task)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleToggleFavorite(task);
+                  }}
                   style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}
                   title={task.isFavorite ? "Elimină de la favorite" : "Adaugă la favorite"}
                 >
@@ -394,7 +470,10 @@ const MyTasksPage: NextPage = () => {
                 variant="light"
                 size="sm"
                 className="p-1 border-0 text-muted d-flex align-items-center"
-                onClick={() => handleOpenComments(task)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenComments(task);
+                }}
                 title="Vezi/Adaugă notițe"
               >
                 <FaRegStickyNote className="fs-6" />
@@ -410,7 +489,11 @@ const MyTasksPage: NextPage = () => {
           <Card.Body>
             <div className="d-flex justify-content-between align-items-start">
               <Card.Title>
-                <Link href={`/my-tasks/${task.id}`} className="text-decoration-none text-dark hover-primary">
+                <Link
+                  href={`/task/${task.id}?projectId=${task.projectId}`}
+                  className="text-decoration-none text-dark hover-primary"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   {task.title}
                 </Link>
               </Card.Title>
@@ -428,7 +511,7 @@ const MyTasksPage: NextPage = () => {
             {task.dueDate && (
               <div className="mb-2 small text-danger d-flex align-items-center">
                 <FaCalendarAlt className="me-2" />
-                Deadline: {new Date(task.dueDate).toLocaleDateString()}
+                Deadline: {formatDate(task.dueDate)}
               </div>
             )}
 
@@ -442,7 +525,7 @@ const MyTasksPage: NextPage = () => {
             {task.updatedAt && (
               <div className="mb-3 small text-muted d-flex align-items-center">
                 <FaClock className="me-2" />
-                Actualizat: {new Date(task.updatedAt).toLocaleString()}
+                Actualizat: {formatDateTime(task.updatedAt)}
               </div>
             )}
 
@@ -455,6 +538,7 @@ const MyTasksPage: NextPage = () => {
                   size="sm"
                   value={task.status}
                   disabled={updatingTaskId === task.id}
+                  onClick={(e) => e.stopPropagation()}
                   onChange={(e) => handleStatusChange(task.id, e.target.value)}
                   style={{
                     borderLeft: "4px solid",
@@ -481,7 +565,10 @@ const MyTasksPage: NextPage = () => {
                 variant="outline-primary"
                 size="sm"
                 title="Asignează utilizator"
-                onClick={() => handleOpenAssignModal(task)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenAssignModal(task);
+                }}
               >
                 <FaUserPlus /> Asignează
               </Button>
@@ -491,7 +578,10 @@ const MyTasksPage: NextPage = () => {
                 size="sm"
                 title="Șterge Task"
                 disabled={deletingTaskId === task.id}
-                onClick={() => handleDeleteTask(task)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDeleteTask(task);
+                }}
               >
                 {deletingTaskId === task.id ? <Spinner size="sm" /> : <FaTrash />}
               </Button>
@@ -524,7 +614,7 @@ const MyTasksPage: NextPage = () => {
                         <div className="d-flex justify-content-between align-items-center mb-1">
                           <small className="fw-bold text-primary">Autor #{comment.authorId}</small>
                           <small className="text-muted" style={{ fontSize: '0.75rem' }}>
-                            {new Date(comment.createdAt).toLocaleString()}
+                            {formatDateTime(comment.createdAt)}
                           </small>
                         </div>
                         <div className="text-dark" style={{ whiteSpace: 'pre-wrap' }}>
