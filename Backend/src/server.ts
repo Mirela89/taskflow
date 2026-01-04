@@ -10,6 +10,7 @@ import taskRoutes from "./routes/taskRoutes";
 import cookieParser from "cookie-parser";
 import favoriteRoutes from "./routes/favoriteRoutes";
 import adminRoutes from "./routes/adminRoutes";
+import sprintRoutes from "./routes/sprintRoutes";
 
 const app = express();
 
@@ -53,6 +54,7 @@ app.use("/api/project", projectRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/tasks/favorites", favoriteRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/sprints", sprintRoutes);
 
 const serverPort = process.env.APP_PORT || 3000;
 

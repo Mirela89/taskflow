@@ -37,12 +37,12 @@ export class Sprint extends Model<
   @NotNull
   declare createdBy: number;
 
-  // name BIGINT
+  // name STRING
   @Attribute(DataTypes.STRING)
   @NotNull
   declare name: string;
 
-  // description BIGINT
+  // description STRING
   @Attribute(DataTypes.STRING)
   @NotNull
   declare description: string;

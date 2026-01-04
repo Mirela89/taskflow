@@ -409,7 +409,9 @@ router.get("/my-tasks", authMiddleware, myTasksFilterValidator, async (req: any,
         const tasksWithData = await Promise.all(
             relevantTasks.map(async (task) => {
                 const project = await Project.findByPk(task.projectId);
-
+                const sprint = task.sprintId ? await Sprint.findByPk(task.sprintId, {
+                    attributes: ["id", "name", "startDate", "endDate"]
+                }) : null;
                 let assignee = null;
                 if (task.assignedTo) {
                     assignee = await User.findByPk(task.assignedTo, {
@@ -422,6 +424,7 @@ router.get("/my-tasks", authMiddleware, myTasksFilterValidator, async (req: any,
                     project: project ? project.toJSON() : null,
                     isFavorite: favoriteTaskIds.has(Number(task.id)),
                     assignee: assignee ? assignee.toJSON() : null,
+                    sprint: sprint ? sprint.toJSON() : null
                 };
             })
         );

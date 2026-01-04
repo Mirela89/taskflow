@@ -129,6 +129,11 @@ router.get(
         order: [["createdAt", "ASC"]],
       });
 
+      const allProjectSprints = await Sprint.findAll({
+        where: { projectId },
+        order: [["startDate", "ASC"]]
+      });
+      
       // 6) Construim DTO-ul de răspuns
       const responseBody: ProjectDetailsDto = {
         project: {
@@ -157,8 +162,7 @@ router.get(
         }),
         tasks: tasks.map((task) => {
           const assignee = (task as any).taskAssignee as User | null;
-          const sprint = (task as any).Sprint as Sprint | null;
-
+          const sprint = (task as any).sprint as Sprint | null;
           return {
             id: task.id,
             title: task.title,
@@ -186,6 +190,13 @@ router.get(
               : null,
           };
         }),
+        sprints: allProjectSprints.map((sprint) => ({
+          id: sprint.id,
+          name: sprint.name,
+          startDate: sprint.startDate,
+          description: sprint.description,
+          endDate: sprint.endDate
+          }))
       };
 
       return res.status(200).json(responseBody);

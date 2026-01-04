@@ -64,4 +64,13 @@ export interface ProjectDetailsDto {
   project: ProjectInfoDto;
   members: ProjectMemberDto[];
   tasks: TaskDto[];
+  sprints: SprintDto[];
+}
+
+export interface SprintDto {
+  id: number;
+  name: string;
+  description: string; 
+  startDate: Date;
+  endDate: Date;
 }
