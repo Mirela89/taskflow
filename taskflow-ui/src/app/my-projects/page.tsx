@@ -76,6 +76,12 @@ const MyProjectsPage: NextPage = () => {
     Record<number, ProjectMember[]>
   >({});
 
+  type ProjectSprint = { id: number; name: string };
+
+  const [projectSprints, setProjectSprints] = useState<Record<number, ProjectSprint[]>>({});
+  const [taskSprintId, setTaskSprintId] = useState<string>("");
+
+
   useEffect(() => {
     if (userLoading) return;
     if (hasRedirected.current) return;
@@ -96,7 +102,7 @@ const MyProjectsPage: NextPage = () => {
       } catch (err: any) {
         setError(
           err.response?.data?.error ||
-            "A apărut o eroare la preluarea proiectelor."
+          "A apărut o eroare la preluarea proiectelor."
         );
       } finally {
         setLoading(false);
@@ -139,12 +145,19 @@ const MyProjectsPage: NextPage = () => {
         project: any;
         members: ProjectMember[];
         tasks: any[];
+        sprints?: { id: number; name: string }[];
       }>(`/project/${projectId}`);
 
       setProjectMembers((prev) => ({
         ...prev,
         [projectId]: res.data.members,
       }));
+
+      setProjectSprints((prev) => ({
+        ...prev,
+        [projectId]: (res.data.sprints || []).map((s) => ({ id: s.id, name: s.name })),
+      }));
+
     } catch (err: any) {
       console.error("Eroare la preluarea membrilor proiectului:", err);
       toast.error("Nu s-au putut încărca membrii proiectului.");
@@ -212,6 +225,7 @@ const MyProjectsPage: NextPage = () => {
     setTaskDueDate("");
     setTaskAssignedTo("");
     setAddTaskError(null);
+    setTaskSprintId("");
 
     // încărcăm membrii pentru acest proiect (dacă nu sunt deja)
     await loadProjectMembers(projectId);
@@ -241,6 +255,7 @@ const MyProjectsPage: NextPage = () => {
     }
 
     const priority = taskPriority === "" ? undefined : taskPriority;
+    const sprintId = taskSprintId ? Number(taskSprintId) : undefined;
 
     // validare opțională pentru assignedTo
     let assignedToNumber: number | undefined = undefined;
@@ -266,6 +281,7 @@ const MyProjectsPage: NextPage = () => {
         storyPointEstimate: storyPointEstimateNumber,
         dueDate: taskDueDate || undefined,
         assignedTo: assignedToNumber,
+        sprintId,
       });
 
       toast.success("Task creat cu succes.");
@@ -277,6 +293,7 @@ const MyProjectsPage: NextPage = () => {
       setTaskStoryPoints(0);
       setTaskDueDate("");
       setTaskAssignedTo("");
+      setTaskSprintId("");
     } catch (err: any) {
       const msg =
         err.response?.data?.error ||
@@ -501,11 +518,11 @@ const MyProjectsPage: NextPage = () => {
                                   onChange={(e) =>
                                     setTaskStatus(
                                       e.target.value as
-                                        | "not_started"
-                                        | "in_progress"
-                                        | "stuck"
-                                        | "in_testing"
-                                        | "finished"
+                                      | "not_started"
+                                      | "in_progress"
+                                      | "stuck"
+                                      | "in_testing"
+                                      | "finished"
                                     )
                                   }
                                 >
@@ -530,10 +547,10 @@ const MyProjectsPage: NextPage = () => {
                                   onChange={(e) =>
                                     setTaskPriority(
                                       e.target.value as
-                                        | ""
-                                        | "low"
-                                        | "medium"
-                                        | "high"
+                                      | ""
+                                      | "low"
+                                      | "medium"
+                                      | "high"
                                     )
                                   }
                                 >
@@ -601,6 +618,27 @@ const MyProjectsPage: NextPage = () => {
                             <Form.Text className="text-muted">
                               Lasă „Neasignat” dacă nu vrei să atribui încă
                               taskul.
+                            </Form.Text>
+                          </Form.Group>
+
+                          <Form.Group className="mb-2" controlId={`taskSprint-${project.id}`}>
+                            <Form.Label className="mb-1">Sprint (opțional)</Form.Label>
+
+                            <Form.Select
+                              value={taskSprintId}
+                              onChange={(e) => setTaskSprintId(e.target.value)}
+                            >
+                              <option value="">Fără sprint</option>
+
+                              {(projectSprints[project.id] || []).map((sp) => (
+                                <option key={sp.id} value={String(sp.id)}>
+                                  {sp.name}
+                                </option>
+                              ))}
+                            </Form.Select>
+
+                            <Form.Text className="text-muted">
+                              Selectează un sprint sau lasă „Fără sprint”.
                             </Form.Text>
                           </Form.Group>
 

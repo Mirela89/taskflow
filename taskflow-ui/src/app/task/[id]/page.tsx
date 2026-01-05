@@ -84,6 +84,13 @@ interface ProjectDetailsResponse {
     assignee: { id: number; firstName: string; lastName: string } | null;
     sprint: { id: number; name: string } | null;
   }>;
+  sprints?: Array<{
+    id: number;
+    name: string;
+    startDate: string | null;
+    endDate: string | null;
+    description: string | null;
+  }>;
 }
 
 const statusVariant = (s: TaskStatus) => {
@@ -196,7 +203,8 @@ export default function TaskDetailsPage() {
           `/project/${projectIdFromQuery}`
         );
         setAssignableMembers(projectRes.data.members || []);
-        setAvailableSprints(extractSprints(projectRes.data.tasks || []));
+        // setAvailableSprints(extractSprints(projectRes.data.tasks || []));
+        setAvailableSprints((projectRes.data.sprints || []).map(s => ({ id: s.id, name: s.name })));
         setMetaLoadedProjectId(projectRes.data.project.id);
         const taskFromProject = (projectRes.data.tasks || []).find(
           (t) => Number(t.id) === taskId
@@ -218,16 +226,16 @@ export default function TaskDetailsPage() {
             null,
           assignee: taskFromProject?.assignee
             ? {
-                id: taskFromProject.assignee.id,
-                firstName: taskFromProject.assignee.firstName,
-                lastName: taskFromProject.assignee.lastName,
-              }
+              id: taskFromProject.assignee.id,
+              firstName: taskFromProject.assignee.firstName,
+              lastName: taskFromProject.assignee.lastName,
+            }
             : selectedTask.assignee
               ? {
-                  id: selectedTask.assignee.id,
-                  firstName: selectedTask.assignee.firstName,
-                  lastName: selectedTask.assignee.lastName,
-                }
+                id: selectedTask.assignee.id,
+                firstName: selectedTask.assignee.firstName,
+                lastName: selectedTask.assignee.lastName,
+              }
               : null,
         });
         return;
@@ -242,7 +250,8 @@ export default function TaskDetailsPage() {
         `/project/${projectIdFromQuery}`
       );
       setAssignableMembers(projectRes.data.members || []);
-      setAvailableSprints(extractSprints(projectRes.data.tasks || []));
+      // setAvailableSprints(extractSprints(projectRes.data.tasks || []));
+      setAvailableSprints((projectRes.data.sprints || []).map(s => ({ id: s.id, name: s.name })));
       setMetaLoadedProjectId(projectRes.data.project.id);
       const taskFromProject = (projectRes.data.tasks || []).find(
         (t) => Number(t.id) === taskId
@@ -252,22 +261,22 @@ export default function TaskDetailsPage() {
       setTask(
         taskFromProject
           ? {
-              ...taskFromProject,
-              projectId: projectRes.data.project.id,
-              project: {
-                id: projectRes.data.project.id,
-                name: projectRes.data.project.name,
-                createdBy,
-              },
-              assignedTo: taskFromProject.assignee?.id ?? null,
-              assignee: taskFromProject.assignee
-                ? {
-                    id: taskFromProject.assignee.id,
-                    firstName: taskFromProject.assignee.firstName,
-                    lastName: taskFromProject.assignee.lastName,
-                  }
-                : null,
-            }
+            ...taskFromProject,
+            projectId: projectRes.data.project.id,
+            project: {
+              id: projectRes.data.project.id,
+              name: projectRes.data.project.name,
+              createdBy,
+            },
+            assignedTo: taskFromProject.assignee?.id ?? null,
+            assignee: taskFromProject.assignee
+              ? {
+                id: taskFromProject.assignee.id,
+                firstName: taskFromProject.assignee.firstName,
+                lastName: taskFromProject.assignee.lastName,
+              }
+              : null,
+          }
           : null
       );
       return;
@@ -405,7 +414,8 @@ export default function TaskDetailsPage() {
       setLoadingMeta(true);
       const res = await axios.get<ProjectDetailsResponse>(`/project/${task.projectId}`);
       setAssignableMembers(res.data.members || []);
-      setAvailableSprints(extractSprints(res.data.tasks || []));
+      // setAvailableSprints(extractSprints(res.data.tasks || []));
+      setAvailableSprints((res.data.sprints || []).map(s => ({ id: s.id, name: s.name })));
       setMetaLoadedProjectId(res.data.project.id);
     } catch (err: any) {
       toast.error(
@@ -512,7 +522,7 @@ export default function TaskDetailsPage() {
     if (form.storyPointEstimate.trim() !== "") {
       const sp = Number(form.storyPointEstimate);
       if (!Number.isFinite(sp)) {
-        setSaveError("Punctele poveste trebuie să fie un număr.");
+        setSaveError("Story points trebuie să fie un număr.");
         return;
       }
       payload.storyPointEstimate = sp;
@@ -728,7 +738,7 @@ export default function TaskDetailsPage() {
                       <div className="d-flex align-items-center text-dark">
                         <FaAsterisk className="me-2" />
                         <span>
-                          Puncte poveste:{" "}
+                          Story points:{" "}
                           {task.storyPointEstimate === null
                             ? "-"
                             : task.storyPointEstimate}
@@ -818,10 +828,10 @@ export default function TaskDetailsPage() {
                       >
                         <option value="0">Neasignat</option>
                         {task.assignee &&
-                        (task.assignedTo ?? task.assignee?.id) &&
-                        !assignableMembers.some(
-                          (m) => Number(m.userId) === Number(task.assignedTo ?? task.assignee?.id)
-                        ) ? (
+                          (task.assignedTo ?? task.assignee?.id) &&
+                          !assignableMembers.some(
+                            (m) => Number(m.userId) === Number(task.assignedTo ?? task.assignee?.id)
+                          ) ? (
                           <option value={String(task.assignedTo ?? task.assignee?.id)}>
                             {task.assignee.firstName} {task.assignee.lastName}
                           </option>
@@ -850,7 +860,7 @@ export default function TaskDetailsPage() {
                         }
                       >
                         <option value="">
-                          {task.sprint?.name ? "Păstrează sprintul curent" : "Niciun sprint"}
+                          {task.sprint?.name ? `Sprint curent: ${task.sprint.name}` : "Niciun sprint"}
                         </option>
                         {availableSprints.map((s) => (
                           <option key={s.id} value={String(s.id)}>
@@ -898,7 +908,7 @@ export default function TaskDetailsPage() {
                     </Form.Group>
 
                     <Form.Group>
-                      <Form.Label>Puncte poveste</Form.Label>
+                      <Form.Label>Story points</Form.Label>
                       <Form.Control
                         type="number"
                         min={1}
