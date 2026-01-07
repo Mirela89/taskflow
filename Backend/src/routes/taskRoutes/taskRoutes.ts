@@ -213,113 +213,6 @@ router.post(
   }
 );
 
-// Versiunea veche - eroare la notificare din cauza câmpului readAt care nu accepta NULL
-// router.post(
-//   "/assign-task",
-//   authMiddleware,
-//   assignTaskToMemberValidator,
-//   async (req: any, res: any) => {
-//     const errors = validationResult(req);
-//     if (!errors.isEmpty()) {
-//       return res.status(400).json({ errors: errors.array() });
-//     }
-
-//     const loggedInUserId = Number(req.user.id);
-//     const { taskId, memberId } = matchedData(req, {
-//       locations: ["body"],
-//     }) as {
-//       taskId: number;
-//       memberId: number;
-//     };
-
-//     try {
-//       // 1) Verifică dacă task-ul există
-//       const task = await Task.findByPk(taskId);
-//       if (!task) {
-//         return res.status(404).json({ error: "Task-ul nu există." });
-//       }
-
-//       // 2) Ia proiectul din task
-//       const project = await Project.findByPk(task.projectId);
-//       if (!project) {
-//         return res
-//           .status(404)
-//           .json({ error: "Proiectul asociat task-ului nu există." });
-//       }
-
-//       const isProjectCreator = Number(project.createdBy) === loggedInUserId;
-//       const managerMembership = await ProjectMembership.findOne({
-//         where: {
-//           projectId: project.id,
-//           userId: loggedInUserId,
-//           userRoleInProject: "manager",
-//         },
-//       });
-
-//       const isProjectManager = !!managerMembership;
-//       if (!isProjectCreator && !isProjectManager) {
-//         return res.status(403).json({
-//           error:
-//             "Nu ai permisiunea să asignezi task-uri. Doar creatorul proiectului sau un manager al proiectului poate face acest lucru.",
-//         });
-//       }
-
-//       // 4) Verifică dacă membrul selectat există
-//       const member = await User.findByPk(memberId);
-//       if (!member) {
-//         return res.status(400).json({ error: "Utilizatorul nu există." });
-//       }
-
-//       // 5) Verifică dacă membrul este parte a proiectului
-//       const membership = await ProjectMembership.findOne({
-//         where: {
-//           projectId: project.id,
-//           userId: memberId,
-//         },
-//       });
-
-//       if (!membership) {
-//         return res.status(400).json({
-//           error: "Utilizatorul selectat nu face parte din acest proiect.",
-//         });
-//       }
-
-//       // 6) Asignează task-ul
-//       task.assignedTo = memberId;
-//       task.assignedBy = loggedInUserId;
-//       await task.save();
-
-//       // 7) Creează notificarea
-//       const assignerDetails = await User.findByPk(loggedInUserId, {
-//         attributes: ["firstName", "lastName"],
-//       });
-
-//       const assignerName = assignerDetails
-//         ? `${assignerDetails.firstName} ${assignerDetails.lastName}`
-//         : "Un Manager";
-
-//       const notificationMessage = `Task-ul "${task.title}" din proiectul ${project.name} ți-a fost asignat de ${assignerName}.`;
-
-//       await Notification.create({
-//         userId: memberId,
-//         message: notificationMessage,
-//         notificationType: "task_assigned",
-//         isRead: false,
-//         readAt: null,
-//       });
-
-//       // 8) Răspuns
-//       return res.status(200).json({
-//         message: "Task asignat cu succes. Notificare trimisă noului Assignee.",
-//         task,
-//       });
-//     } catch (error) {
-//       console.error("Eroare la asignarea task-ului:", error);
-//       return res.status(500).json({ error: "Eroare server" });
-//     }
-//   }
-// );
-
 router.get("/my-tasks", authMiddleware, myTasksFilterValidator, async (req: any, res: any) => {
     const userId = req.user.id;
 
@@ -474,7 +367,7 @@ router.put("/:taskId", authMiddleware, async (req: any, res: any) => {
 router.put(
   "/edit-task/:taskId",
   authMiddleware,
-  editTaskValidator, // îl creezi la fel ca addTaskValidator, dar toate câmpurile opționale
+  editTaskValidator,
   async (req: any, res: any) => {
 
     const errors = validationResult(req);

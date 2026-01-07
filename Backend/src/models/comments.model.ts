@@ -4,6 +4,7 @@ import {
   InferAttributes,
   InferCreationAttributes,
   CreationOptional,
+  NonAttribute,
 } from "@sequelize/core";
 import {
   Attribute,
@@ -11,7 +12,9 @@ import {
   AutoIncrement,
   NotNull,
   Table,
+  BelongsTo,
 } from "@sequelize/core/decorators-legacy";
+import { User } from "./users.model";
 
 @Table({ tableName: "comments" })
 export class Comment extends Model<
@@ -42,4 +45,7 @@ export class Comment extends Model<
   declare createdAt: CreationOptional<Date>;
 
   declare updatedAt: CreationOptional<Date>;
+
+  @BelongsTo(() => User, { foreignKey: "authorId", inverse: {type: "hasMany", as: "userComments"} })
+  declare author?: NonAttribute<User>;
 }

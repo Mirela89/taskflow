@@ -88,7 +88,7 @@ export class User extends Model<
   declare updatedAt: CreationOptional<Date>;
 
   // Associations
-  @HasMany(() => Comment, { foreignKey: "authorId" })
+  @HasMany(() => Comment, { foreignKey: "authorId", inverse: {as: "author"} })
   declare userComments?: NonAttribute<Comment[]>;
 
   @HasMany(() => FavoriteItem, { foreignKey: "userId" })
