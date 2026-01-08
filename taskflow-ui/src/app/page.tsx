@@ -18,6 +18,7 @@ import {
   Badge,
 } from "react-bootstrap";
 import { useUser } from "@/contexts/UserContext";
+import { FaRegStickyNote } from "react-icons/fa";
 
 type ProjectRole = "creator" | "manager" | "member";
 
@@ -58,6 +59,8 @@ const HomePage: NextPage = () => {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [commentCounts, setCommentCounts] = useState<Record<number, number>>({});
+  const [loadingCommentCounts, setLoadingCommentCounts] = useState(false);
 
   useEffect(() => {
     if (userLoading) return;
@@ -128,6 +131,45 @@ const HomePage: NextPage = () => {
 
     fetchData();
   }, [user, userLoading]);
+
+  useEffect(() => {
+    if (tasks.length === 0) return;
+    let cancelled = false;
+
+    const fetchCommentCounts = async () => {
+      try {
+        setLoadingCommentCounts(true);
+        const entries = await Promise.all(
+          tasks.map(async (task) => {
+            try {
+              const res = await axios.get<{ comments: Array<{ id: number }> }>(
+                `/tasks/comments/all/${task.id}`
+              );
+              return [task.id, res.data.comments?.length ?? 0] as const;
+            } catch {
+              return [task.id, 0] as const;
+            }
+          })
+        );
+        if (!cancelled) {
+          setCommentCounts((prev) => {
+            const next = { ...prev };
+            entries.forEach(([id, count]) => {
+              next[id] = count;
+            });
+            return next;
+          });
+        }
+      } finally {
+        if (!cancelled) setLoadingCommentCounts(false);
+      }
+    };
+
+    fetchCommentCounts();
+    return () => {
+      cancelled = true;
+    };
+  }, [tasks]);
 
   if (userLoading) {
     return null;
@@ -456,13 +498,27 @@ const HomePage: NextPage = () => {
                   ) : (
                     // Scoatem .slice(0, 5) ca să vedem mai multe prin scroll
                     tasks.map((task) => (
-                        <Card key={task.id} className="mb-2 shadow-sm border-0 bg-light">
+                        <Card
+                          key={task.id}
+                          className="mb-2 shadow-sm border-0 bg-light"
+                          style={{ cursor: "pointer" }}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => router.push(`/task/${task.id}?projectId=${task.projectId}`)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              router.push(`/task/${task.id}?projectId=${task.projectId}`);
+                            }
+                          }}
+                        >
                         <Card.Body className="p-3">
                           <div className="d-flex justify-content-between align-items-start mb-1">
                             <Link
                               href={`/task/${task.id}?projectId=${task.projectId}`}
                               className="text-decoration-none fw-bold text-dark"
                               style={{ fontSize: "0.95rem" }}
+                              onClick={(e) => e.stopPropagation()}
                             >
                               {task.title}
                             </Link>
@@ -472,11 +528,19 @@ const HomePage: NextPage = () => {
                              <small className="text-muted fst-italic">
                                 {task.project?.name || `#${task.projectId}`}
                              </small>
-                             {task.dueDate && (
-                                <small className={isPast(task.dueDate) ? "text-danger fw-bold" : "text-muted"}>
-                                   {formatDate(task.dueDate)}
-                                </small>
-                             )}
+                             <div className="d-flex align-items-center gap-2">
+                               {task.dueDate && (
+                                  <small className={isPast(task.dueDate) ? "text-danger fw-bold" : "text-muted"}>
+                                     {formatDate(task.dueDate)}
+                                  </small>
+                               )}
+                               <small className="text-muted d-flex align-items-center">
+                                 <FaRegStickyNote className="me-1" />
+                                 {loadingCommentCounts && commentCounts[task.id] === undefined
+                                   ? "..."
+                                   : commentCounts[task.id] ?? 0}
+                               </small>
+                             </div>
                           </div>
                         </Card.Body>
                       </Card>

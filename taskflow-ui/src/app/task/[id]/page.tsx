@@ -51,12 +51,33 @@ interface TaskDetails {
   dueDate?: string | null;
   storyPointEstimate?: number | null;
   updatedAt?: string;
+  createdBy?: number;
   projectId: number;
   project?: { id: number; name: string; createdBy?: number } | null;
   assignedTo?: number | null;
   assignee?: { id?: number; firstName: string; lastName: string } | null;
   sprint?: { id: number; name: string } | null;
   isFavorite?: boolean;
+}
+
+interface TaskComment {
+  id: number;
+  taskId: number;
+  authorId: number;
+  body: string;
+  createdAt: string;
+  user?: {
+    id: number;
+    firstName: string;
+    lastName: string;
+    email?: string;
+  };
+  User?: {
+    id: number;
+    firstName: string;
+    lastName: string;
+    email?: string;
+  };
 }
 
 interface ProjectDetailsResponse {
@@ -91,6 +112,12 @@ interface ProjectDetailsResponse {
     endDate: string | null;
     description: string | null;
   }>;
+}
+
+interface UserPublicData {
+  firstName: string;
+  lastName: string;
+  email?: string;
 }
 
 const statusVariant = (s: TaskStatus) => {
@@ -163,6 +190,12 @@ export default function TaskDetailsPage() {
   const [availableSprints, setAvailableSprints] = useState<Array<{ id: number; name: string }>>(
     []
   );
+  const [userPublic, setUserPublic] = useState<UserPublicData | null>(null);
+  const [comments, setComments] = useState<TaskComment[]>([]);
+  const [loadingComments, setLoadingComments] = useState(false);
+  const [newCommentText, setNewCommentText] = useState("");
+  const [addingComment, setAddingComment] = useState(false);
+  const [deletingCommentId, setDeletingCommentId] = useState<number | null>(null);
   const [assignableMembers, setAssignableMembers] = useState<
     Array<{
       userId: number;
@@ -304,7 +337,17 @@ export default function TaskDetailsPage() {
       }
     };
 
+    const loadUserPublic = async () => {
+      try {
+        const res = await axios.get<{ user: UserPublicData }>("/user/user-public-data");
+        setUserPublic(res.data.user);
+      } catch {
+        setUserPublic(null);
+      }
+    };
+
     loadRoles();
+    loadUserPublic();
   }, [user, userLoading]);
 
   useEffect(() => {
@@ -384,6 +427,16 @@ export default function TaskDetailsPage() {
     return isAssignedToMe;
   }, [projectRoles, task, user]);
 
+  const currentMemberId = useMemo(() => {
+    const firstName = userPublic?.firstName || user?.firstName;
+    const lastName = userPublic?.lastName;
+    if (!firstName || !lastName) return null;
+    const match = assignableMembers.find(
+      (member) => member.firstName === firstName && member.lastName === lastName
+    );
+    return match?.userId ?? null;
+  }, [assignableMembers, user, userPublic]);
+
   const handleToggleFavorite = async () => {
     if (!task || !canToggleFavorite || togglingFavorite) return;
 
@@ -426,6 +479,32 @@ export default function TaskDetailsPage() {
     }
   }, [loadingMeta, metaLoadedProjectId, task]);
 
+  const loadComments = useCallback(async () => {
+    if (!task) return;
+    try {
+      setLoadingComments(true);
+      const res = await axios.get<{ comments: TaskComment[] }>(
+        `/tasks/comments/all/${task.id}`
+      );
+      const normalized = (res.data.comments || []).map((comment) => {
+        const author = comment.user || comment.User;
+        return author ? { ...comment, user: author } : comment;
+      });
+      setComments(normalized);
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.error || "Nu am putut încărca comentariile."
+      );
+    } finally {
+      setLoadingComments(false);
+    }
+  }, [task]);
+
+  useEffect(() => {
+    if (!task) return;
+    loadComments();
+  }, [loadComments, task]);
+
   const handleOpenAssignModal = async () => {
     if (!task || !canEditTask) return;
 
@@ -442,6 +521,41 @@ export default function TaskDetailsPage() {
       setAssignableMembers([]);
     } finally {
       setLoadingMembers(false);
+    }
+  };
+
+  const handleAddComment = async () => {
+    if (!task || !newCommentText.trim() || addingComment) return;
+    try {
+      setAddingComment(true);
+      await axios.post<{ created: TaskComment }>(
+        "/tasks/comments/add",
+        { taskId: task.id, content: newCommentText.trim() }
+      );
+      setNewCommentText("");
+      await loadComments();
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.error || "Nu am putut adăuga comentariul."
+      );
+    } finally {
+      setAddingComment(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId: number) => {
+    if (deletingCommentId) return;
+    try {
+      setDeletingCommentId(commentId);
+      await axios.delete(`/tasks/comments/delete/${commentId}`);
+      setComments((prev) => prev.filter((comment) => comment.id !== commentId));
+      toast.success("Comentariu șters.");
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.error || "Nu am putut șterge comentariul."
+      );
+    } finally {
+      setDeletingCommentId(null);
     }
   };
 
@@ -928,6 +1042,121 @@ export default function TaskDetailsPage() {
                 </Card>
               </Col>
             </Row>
+
+            <div className="mt-4">
+              <Card className="border-0 bg-light">
+                <Card.Body>
+                  <div className="d-flex justify-content-between align-items-center mb-3">
+                    <h6 className="mb-0">Comentarii</h6>
+                    <Button
+                      variant="outline-secondary"
+                      size="sm"
+                      onClick={loadComments}
+                      disabled={loadingComments}
+                    >
+                      Reîncarcă
+                    </Button>
+                  </div>
+
+                  {loadingComments ? (
+                    <div className="text-center py-3">
+                      <Spinner animation="border" size="sm" />
+                    </div>
+                  ) : comments.length === 0 ? (
+                    <p className="text-muted mb-3">Nu există comentarii pentru acest task.</p>
+                  ) : (
+                    <div className="d-flex flex-column gap-2 mb-3">
+                      {comments.map((comment) => {
+                        const author = comment.user || comment.User;
+                        const member = assignableMembers.find(
+                          (m) => Number(m.userId) === Number(comment.authorId)
+                        );
+                        const authorLabel = author
+                          ? [author.firstName, author.lastName].filter(Boolean).join(" ")
+                          : member
+                            ? `${member.firstName} ${member.lastName}`
+                            : `Autor #${comment.authorId}`;
+                        const isAdmin = user?.role === "admin";
+                        const isTaskOwner =
+                          task?.createdBy != null &&
+                          Number(task.createdBy) === Number(user?.id);
+                        const userEmail = user?.email?.toLowerCase?.() ?? "";
+                        const authorEmail = author?.email?.toLowerCase?.() ?? "";
+                        const isAuthor =
+                          (author?.id != null &&
+                            user?.id != null &&
+                            Number(author.id) === Number(user.id)) ||
+                          (userEmail && authorEmail && userEmail === authorEmail) ||
+                          (comment.authorId != null &&
+                            user?.id != null &&
+                            Number(comment.authorId) === Number(user.id)) ||
+                          (comment.authorId != null &&
+                            currentMemberId != null &&
+                            Number(comment.authorId) === Number(currentMemberId));
+                        const canDelete = isAuthor || canEditTask || isAdmin || isTaskOwner;
+
+                        return (
+                          <Card key={comment.id} className="border-0 shadow-sm">
+                            <Card.Body className="py-2 px-3">
+                              <div className="d-flex justify-content-between align-items-center mb-1">
+                                <small className="fw-bold text-primary">{authorLabel}</small>
+                                <div className="d-flex align-items-center gap-2">
+                                  <small className="text-muted" style={{ fontSize: "0.75rem" }}>
+                                    {formatDateTime(comment.createdAt)}
+                                  </small>
+                                  {canDelete ? (
+                                    <Button
+                                      variant="link"
+                                      size="sm"
+                                      className="p-0 text-danger"
+                                      onClick={() => handleDeleteComment(comment.id)}
+                                      disabled={deletingCommentId === comment.id}
+                                      title="Șterge comentariul"
+                                    >
+                                      <FaTrash />
+                                    </Button>
+                                  ) : null}
+                                </div>
+                              </div>
+                              <div className="text-dark" style={{ whiteSpace: "pre-wrap" }}>
+                                {comment.body}
+                              </div>
+                            </Card.Body>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <Form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleAddComment();
+                    }}
+                  >
+                    <Form.Group className="mb-2">
+                      <Form.Control
+                        as="textarea"
+                        rows={3}
+                        placeholder="Scrie un comentariu..."
+                        value={newCommentText}
+                        onChange={(e) => setNewCommentText(e.target.value)}
+                      />
+                    </Form.Group>
+                    <div className="d-flex justify-content-end">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        type="submit"
+                        disabled={!newCommentText.trim() || addingComment}
+                      >
+                        {addingComment ? <Spinner size="sm" /> : "Adaugă comentariu"}
+                      </Button>
+                    </div>
+                  </Form>
+                </Card.Body>
+              </Card>
+            </div>
           </Card.Body>
         </Card>
       )}
