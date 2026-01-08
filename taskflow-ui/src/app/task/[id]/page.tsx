@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -684,7 +684,7 @@ export default function TaskDetailsPage() {
   };
 
   return (
-    <Container className="py-4" style={{ maxWidth: 900 }}>
+    <Container className="py-4" style={{ maxWidth: 1200 }}>
       <div className="d-flex align-items-center justify-content-between mb-3">
         <Button
           variant="link"
@@ -826,15 +826,15 @@ export default function TaskDetailsPage() {
             {saveError ? <Alert variant="danger">{saveError}</Alert> : null}
             {saveSuccess ? <Alert variant="success">{saveSuccess}</Alert> : null}
 
-            <Row className="g-3">
-              <Col md={7}>
+            <Row className="g-4">
+              <Col lg={8} md={7}>
                 {!isEditing ? (
                   <>
                     <p className="text-muted mb-3" style={{ whiteSpace: "pre-wrap" }}>
                       {task.description || "Fără descriere."}
                     </p>
 
-                    <div className="d-flex flex-wrap gap-3 small">
+                    <div className="d-flex flex-wrap gap-3 small mb-4">
                       <div className="d-flex align-items-center text-primary">
                         <FaUser className="me-2" />
                         <span>
@@ -873,7 +873,7 @@ export default function TaskDetailsPage() {
                     </div>
                   </>
                 ) : (
-                  <Form>
+                  <Form className="mb-4">
                     <Form.Group className="mb-3">
                       <Form.Label>Titlu</Form.Label>
                       <Form.Control
@@ -903,9 +903,129 @@ export default function TaskDetailsPage() {
                     </Form.Group>
                   </Form>
                 )}
+
+                <div className="mt-4">
+                  <Card className="border-0 bg-light">
+                    <Card.Body>
+                      <div className="d-flex justify-content-between align-items-center mb-3">
+                        <h6 className="mb-0">Comentarii</h6>
+                        <Button
+                          variant="outline-secondary"
+                          size="sm"
+                          onClick={loadComments}
+                          disabled={loadingComments}
+                        >
+                          Reîncarcă
+                        </Button>
+                      </div>
+
+                      {loadingComments ? (
+                        <div className="text-center py-3">
+                          <Spinner animation="border" size="sm" />
+                        </div>
+                      ) : comments.length === 0 ? (
+                        <p className="text-muted mb-3">Nu există comentarii pentru acest task.</p>
+                      ) : (
+                        <div
+                          className="mb-3 pe-2"
+                          style={{ maxHeight: 280, overflowY: "auto" }}
+                        >
+                          <div className="d-flex flex-column gap-2">
+                            {comments.map((comment) => {
+                            const author = comment.user || comment.User;
+                            const member = assignableMembers.find(
+                              (m) => Number(m.userId) === Number(comment.authorId)
+                            );
+                            const authorLabel = author
+                              ? [author.firstName, author.lastName].filter(Boolean).join(" ")
+                              : member
+                                ? `${member.firstName} ${member.lastName}`
+                                : `Autor #${comment.authorId}`;
+                            const isAdmin = user?.role === "admin";
+                            const isTaskOwner =
+                              task?.createdBy != null &&
+                              Number(task.createdBy) === Number(user?.id);
+                            const userEmail = user?.email?.toLowerCase?.() ?? "";
+                            const authorEmail = author?.email?.toLowerCase?.() ?? "";
+                            const isAuthor =
+                              (author?.id != null &&
+                                user?.id != null &&
+                                Number(author.id) === Number(user.id)) ||
+                              (userEmail && authorEmail && userEmail === authorEmail) ||
+                              (comment.authorId != null &&
+                                user?.id != null &&
+                                Number(comment.authorId) === Number(user.id)) ||
+                              (comment.authorId != null &&
+                                currentMemberId != null &&
+                                Number(comment.authorId) === Number(currentMemberId));
+                            const canDelete = isAuthor || canEditTask || isAdmin || isTaskOwner;
+
+                            return (
+                              <Card key={comment.id} className="border-0 shadow-sm">
+                                <Card.Body className="py-2 px-3">
+                                  <div className="d-flex justify-content-between align-items-center mb-1">
+                                    <small className="fw-bold text-primary">{authorLabel}</small>
+                                    <div className="d-flex align-items-center gap-2">
+                                      <small className="text-muted" style={{ fontSize: "0.75rem" }}>
+                                        {formatDateTime(comment.createdAt)}
+                                      </small>
+                                      {canDelete ? (
+                                        <Button
+                                          variant="link"
+                                          size="sm"
+                                          className="p-0 text-danger"
+                                          onClick={() => handleDeleteComment(comment.id)}
+                                          disabled={deletingCommentId === comment.id}
+                                          title="Șterge comentariul"
+                                        >
+                                          <FaTrash />
+                                        </Button>
+                                      ) : null}
+                                    </div>
+                                  </div>
+                                  <div className="text-dark" style={{ whiteSpace: "pre-wrap" }}>
+                                    {comment.body}
+                                  </div>
+                                </Card.Body>
+                              </Card>
+                            );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      <Form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          handleAddComment();
+                        }}
+                      >
+                        <Form.Group className="mb-2">
+                          <Form.Control
+                            as="textarea"
+                            rows={3}
+                            placeholder="Scrie un comentariu..."
+                            value={newCommentText}
+                            onChange={(e) => setNewCommentText(e.target.value)}
+                          />
+                        </Form.Group>
+                        <div className="d-flex justify-content-end">
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            type="submit"
+                            disabled={!newCommentText.trim() || addingComment}
+                          >
+                            {addingComment ? <Spinner size="sm" /> : "Adaugă comentariu"}
+                          </Button>
+                        </div>
+                      </Form>
+                    </Card.Body>
+                  </Card>
+                </div>
               </Col>
 
-              <Col md={5}>
+              <Col lg={4} md={5}>
                 <Card className="border-0 bg-light">
                   <Card.Body>
                     <Form.Group className="mb-3">
@@ -1042,121 +1162,6 @@ export default function TaskDetailsPage() {
                 </Card>
               </Col>
             </Row>
-
-            <div className="mt-4">
-              <Card className="border-0 bg-light">
-                <Card.Body>
-                  <div className="d-flex justify-content-between align-items-center mb-3">
-                    <h6 className="mb-0">Comentarii</h6>
-                    <Button
-                      variant="outline-secondary"
-                      size="sm"
-                      onClick={loadComments}
-                      disabled={loadingComments}
-                    >
-                      Reîncarcă
-                    </Button>
-                  </div>
-
-                  {loadingComments ? (
-                    <div className="text-center py-3">
-                      <Spinner animation="border" size="sm" />
-                    </div>
-                  ) : comments.length === 0 ? (
-                    <p className="text-muted mb-3">Nu există comentarii pentru acest task.</p>
-                  ) : (
-                    <div className="d-flex flex-column gap-2 mb-3">
-                      {comments.map((comment) => {
-                        const author = comment.user || comment.User;
-                        const member = assignableMembers.find(
-                          (m) => Number(m.userId) === Number(comment.authorId)
-                        );
-                        const authorLabel = author
-                          ? [author.firstName, author.lastName].filter(Boolean).join(" ")
-                          : member
-                            ? `${member.firstName} ${member.lastName}`
-                            : `Autor #${comment.authorId}`;
-                        const isAdmin = user?.role === "admin";
-                        const isTaskOwner =
-                          task?.createdBy != null &&
-                          Number(task.createdBy) === Number(user?.id);
-                        const userEmail = user?.email?.toLowerCase?.() ?? "";
-                        const authorEmail = author?.email?.toLowerCase?.() ?? "";
-                        const isAuthor =
-                          (author?.id != null &&
-                            user?.id != null &&
-                            Number(author.id) === Number(user.id)) ||
-                          (userEmail && authorEmail && userEmail === authorEmail) ||
-                          (comment.authorId != null &&
-                            user?.id != null &&
-                            Number(comment.authorId) === Number(user.id)) ||
-                          (comment.authorId != null &&
-                            currentMemberId != null &&
-                            Number(comment.authorId) === Number(currentMemberId));
-                        const canDelete = isAuthor || canEditTask || isAdmin || isTaskOwner;
-
-                        return (
-                          <Card key={comment.id} className="border-0 shadow-sm">
-                            <Card.Body className="py-2 px-3">
-                              <div className="d-flex justify-content-between align-items-center mb-1">
-                                <small className="fw-bold text-primary">{authorLabel}</small>
-                                <div className="d-flex align-items-center gap-2">
-                                  <small className="text-muted" style={{ fontSize: "0.75rem" }}>
-                                    {formatDateTime(comment.createdAt)}
-                                  </small>
-                                  {canDelete ? (
-                                    <Button
-                                      variant="link"
-                                      size="sm"
-                                      className="p-0 text-danger"
-                                      onClick={() => handleDeleteComment(comment.id)}
-                                      disabled={deletingCommentId === comment.id}
-                                      title="Șterge comentariul"
-                                    >
-                                      <FaTrash />
-                                    </Button>
-                                  ) : null}
-                                </div>
-                              </div>
-                              <div className="text-dark" style={{ whiteSpace: "pre-wrap" }}>
-                                {comment.body}
-                              </div>
-                            </Card.Body>
-                          </Card>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  <Form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      handleAddComment();
-                    }}
-                  >
-                    <Form.Group className="mb-2">
-                      <Form.Control
-                        as="textarea"
-                        rows={3}
-                        placeholder="Scrie un comentariu..."
-                        value={newCommentText}
-                        onChange={(e) => setNewCommentText(e.target.value)}
-                      />
-                    </Form.Group>
-                    <div className="d-flex justify-content-end">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        type="submit"
-                        disabled={!newCommentText.trim() || addingComment}
-                      >
-                        {addingComment ? <Spinner size="sm" /> : "Adaugă comentariu"}
-                      </Button>
-                    </div>
-                  </Form>
-                </Card.Body>
-              </Card>
-            </div>
           </Card.Body>
         </Card>
       )}
@@ -1207,3 +1212,9 @@ export default function TaskDetailsPage() {
     </Container>
   );
 }
+
+
+
+
+
+
