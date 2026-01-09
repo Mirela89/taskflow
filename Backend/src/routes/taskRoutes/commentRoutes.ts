@@ -13,6 +13,7 @@ import { Comment } from "../../models/comments.model";
 import { User } from "../../models/users.model";
 import logger from "../../logger/loggerConfig";
 import { Project } from "../../models/projects.model";
+import { NotificationService } from "../../services/notificationService";
 
 const router = express.Router();
 
@@ -114,6 +115,31 @@ router.post(
         body: content,
       });
 
+      const task = await Task.findByPk(taskId);
+      const author = await User.findByPk(userId);
+      const authorName = author ? `${author.firstName} ${author.lastName}` : "Un coleg";
+
+      if (task) {
+        
+        const targets = new Set<number>();
+
+        if (task.assignedTo && Number(task.assignedTo) !== userId) {
+          targets.add(Number(task.assignedTo));
+        }
+
+        if (task.createdBy && Number(task.createdBy) !== userId) {
+          targets.add(Number(task.createdBy));
+        }
+
+        for (const targetId of targets) {
+          NotificationService.notify(
+            targetId,
+            `${authorName} a lăsat un comentariu la task-ul "${task.title}".`,
+            "new_comment"
+          );
+        }
+      }
+      
       return res.status(201).json({ created });
     } catch (err: any) {
       logger.error("Eroare la adăugarea comentariului:", err);

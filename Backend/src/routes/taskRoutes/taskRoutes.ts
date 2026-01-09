@@ -16,6 +16,7 @@ import { FavoriteItem } from "../../models/favorites.model";
 import { Comment } from "../../models/comments.model";
 import { User } from "../../models/users.model";
 import { Notification } from "../../models/notifications.model";  
+import { NotificationService } from "../../services/notificationService";
 
 const router = express.Router();
 
@@ -106,7 +107,13 @@ router.post(
         createdBy: userId,
         sprintId: sprintId
       });
-
+      if (assignedTo && Number(assignedTo) !== userId) {
+        NotificationService.notify(
+          assignedTo,
+          `Ți-a fost asignat un task nou în proiect: "${title}"`,
+          "task_assigned"
+        );
+      }
       res.status(201).json({ task: newTask });
     } catch (error: any) {
       console.error("Eroare la crearea taskului:", error);
@@ -180,24 +187,14 @@ router.post(
 
       // 6. Notificare (Opțională - nu blochează asignarea dacă eșuează)
       if (memberId && memberId !== loggedInUserId) {
-          try {
-            const assigner = await User.findByPk(loggedInUserId);
-            const assignerName = assigner ? `${assigner.firstName} ${assigner.lastName}` : "Un Manager";
-
-            if (Notification) {
-                await Notification.create({
-                  userId: memberId,
-                  message: `Task-ul "${task.title}" ți-a fost asignat de ${assignerName}.`,
-                  notificationType: "task_assigned",
-                  isRead: false,
-                  // FIX CRITIC PENTRU EROAREA 500:
-                  // Punem data curentă pentru că DB-ul tău nu acceptă NULL la readAt
-                  readAt: new Date(), 
-                });
-            }
-          } catch (notifError) {
-            console.warn("Eroare la trimiterea notificării (ignorat):", notifError);
-          }
+        const assigner = await User.findByPk(loggedInUserId);
+        const assignerName = assigner ? `${assigner.firstName} ${assigner.lastName}` : "Cineva";
+        
+        NotificationService.notify(
+          memberId,
+          `Task-ul "${task.title}" ți-a fost asignat de către ${assignerName}.`,
+          "task_assigned"
+        );
       }
 
       // 7. Răspuns final cu succes
@@ -364,6 +361,7 @@ router.put("/:taskId", authMiddleware, async (req: any, res: any) => {
   }
 });
 
+/*
 router.put(
   "/edit-task/:taskId",
   authMiddleware,
@@ -404,7 +402,7 @@ router.put(
       if (!task) {
         return res.status(404).json({ error: "Task-ul nu există." });
       }
-
+      const previousAssigneeId = task.assignedTo ? Number(task.assignedTo) : null;
       // 2) Verificăm proiectul
       const project = await Project.findByPk(task.projectId);
       if (!project) {
@@ -477,6 +475,199 @@ if (assignedTo !== undefined) {
 }
 
 await task.save();
+
+      
+      
+      const newAssigneeId = task.assignedTo ? Number(task.assignedTo) : null;
+
+  if (newAssigneeId && newAssigneeId !== previousAssigneeId && newAssigneeId !== userId) {
+    NotificationService.notify(
+      newAssigneeId,
+      `Ți-a fost re-asignat task-ul: "${task.title}".`,
+      "task_assigned"
+    );
+  }
+      return res.status(200).json({
+        message: "Task editat cu succes.",
+        task,
+      });
+    } catch (error) {
+      console.error("Eroare server edit-task:", error);
+      return res.status(500).json({ error: "Eroare server." });
+    }
+  }
+);
+*/
+router.put(
+  "/edit-task/:taskId",
+  authMiddleware,
+  editTaskValidator,
+  async (req: any, res: any) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const taskId = Number(req.params.taskId);
+    const userId = Number(req.user.id);
+
+    const {
+      title,
+      description,
+      status,
+      priority,
+      storyPointEstimate,
+      dueDate,
+      assignedTo,
+      sprintId,
+    } = matchedData(req, { locations: ["body"] }) as {
+      title?: string;
+      description?: string;
+      status?: "not_started" | "in_progress" | "stuck" | "in_testing" | "completed";
+      priority?: "low" | "medium" | "high";
+      storyPointEstimate?: number;
+      dueDate?: string;
+      assignedTo?: number;
+      sprintId?: number;
+    };
+
+    try {
+      // 1) Verificăm task-ul
+      const task = await Task.findByPk(taskId);
+      if (!task) {
+        return res.status(404).json({ error: "Task-ul nu există." });
+      }
+
+      const previousAssigneeId = task.assignedTo
+        ? Number(task.assignedTo)
+        : null;
+      
+      const previousStatus = task.status; // Salvăm statusul vechi
+
+      // 2) Verificăm proiectul
+      const project = await Project.findByPk(task.projectId);
+      if (!project) {
+        return res.status(404).json({ error: "Proiectul nu există." });
+      }
+
+      // 3) Permisiuni
+      const isProjectCreator = Number(project.createdBy) === userId;
+
+      const managerMembership = await ProjectMembership.findOne({
+        where: {
+          projectId: project.id,
+          userId: userId,
+          userRoleInProject: "manager",
+        },
+      });
+
+      if (!isProjectCreator && !managerMembership) {
+        return res.status(403).json({
+          error: "Nu ai permisiunea să editezi un task în acest proiect.",
+        });
+      }
+
+      // 4) Validare sprint nou (dacă e trimis)
+      if (sprintId !== undefined) {
+        const sprint = await Sprint.findByPk(sprintId);
+        if (!sprint || sprint.projectId !== project.id) {
+          return res.status(400).json({
+            error: "Sprintul specificat nu există în acest proiect.",
+          });
+        }
+      }
+
+      // 5) Update câmpuri task
+      if (title !== undefined) task.title = title;
+      if (description !== undefined) task.description = description;
+      if (status !== undefined) task.status = status;
+      if (priority !== undefined) task.priority = priority;
+      if (storyPointEstimate !== undefined) {
+        task.storyPointEstimate = storyPointEstimate;
+      }
+      if (sprintId !== undefined) task.sprintId = sprintId;
+
+      if (dueDate !== undefined) {
+        task.dueDate = dueDate ? new Date(dueDate) : null;
+      }
+
+      // 6) Validare user asignat (dacă este trimis)
+      if (assignedTo !== undefined) {
+        if (assignedTo === null || assignedTo === 0) {
+          task.assignedTo = null;
+        } else {
+          const memberExists = await User.findByPk(assignedTo);
+          if (!memberExists) {
+            return res.status(400).json({
+              error: "Utilizatorul specificat pentru asignare nu există.",
+            });
+          }
+
+          const isInProject = await ProjectMembership.findOne({
+            where: {
+              projectId: project.id,
+              userId: assignedTo,
+            },
+          });
+
+          if (!isInProject) {
+            return res.status(400).json({
+              error: "Utilizatorul nu face parte din acest proiect.",
+            });
+          }
+
+          task.assignedTo = assignedTo;
+        }
+      }
+
+      await task.save();
+
+      // 7) Notificare reasignare
+      const newAssigneeId = task.assignedTo
+        ? Number(task.assignedTo)
+        : null;
+
+      if (
+        newAssigneeId &&
+        newAssigneeId !== previousAssigneeId &&
+        newAssigneeId !== userId
+      ) {
+        NotificationService.notify(
+          newAssigneeId,
+          `Ți-a fost re-asignat task-ul: "${task.title}".`,
+          "task_assigned"
+        );
+      }
+
+      if (status !== undefined && status !== previousStatus) {
+        const targets = new Set<number>();
+        
+        // Notificăm asignatul (dacă nu e el cel care a schimbat statusul)
+        if (task.assignedTo && Number(task.assignedTo) !== userId) {
+          targets.add(Number(task.assignedTo));
+        }
+        
+        // Notificăm creatorul task-ului (dacă nu e el cel care a schimbat statusul)
+        if (task.createdBy && Number(task.createdBy) !== userId) {
+          targets.add(Number(task.createdBy));
+        }
+
+        const statusLabels: Record<string, string> = {
+          not_started: "Not Started",
+          in_progress: "In Progress",
+          stuck: "Stuck",
+          in_testing: "In Testing",
+          completed: "Completed"
+        };
+
+        for (const targetId of targets) {
+          NotificationService.notify(
+            targetId,
+            `Statusul task-ului "${task.title}" a fost schimbat în: ${statusLabels[status] || status}.`,
+            "task_status_change"
+          );
+        }
+      }
 
       return res.status(200).json({
         message: "Task editat cu succes.",
