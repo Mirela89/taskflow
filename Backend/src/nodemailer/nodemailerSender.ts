@@ -1,7 +1,28 @@
 import logger from "../logger/loggerConfig";
+import { NotificationType } from "../types/NotificationType";
 import transporter from "./nodemailerConfig";
 
 const modulePrefix = "[EmailSender]";
+
+function getEmailSubject(type: NotificationType): string {
+  const subjects: Record<NotificationType, string> = {
+    task_assigned: "TaskFlow: Ai primit un task nou",
+    task_status_change: "TaskFlow: Statusul unui task s-a schimbat",
+    task_updated: "TaskFlow: Un task a fost actualizat",
+    new_comment: "TaskFlow: Comentariu nou pe un task",
+  };
+
+  return subjects[type];
+}
+
+function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 export async function sendConfirmationEmail(
   userEmail: string,
@@ -42,5 +63,39 @@ export async function sendConfirmationEmail(
       error
     );
     throw new Error(`Eroare trimitere mail de confirmare.`);
+  }
+}
+
+export async function sendNotification(
+  userEmail: string,
+   message: string, type: NotificationType
+): Promise<void> {
+  const {
+    EMAIL,
+  } = process.env as {
+    EMAIL: string;
+  };
+
+  try {
+    const subject = getEmailSubject(type);
+    await transporter.sendMail({
+      from: EMAIL,
+      to: userEmail,
+      subject,
+      text: message,
+      html: `
+        <div style="font-family: Arial, sans-serif; line-height: 1.5;">
+          <pre style="white-space: pre-wrap; margin: 0;">${escapeHtml(message)}</pre>
+        </div>
+      `,
+    });
+
+    logger.info(`${modulePrefix} Mail de notificare trimis către ${userEmail}`);
+  } catch (error) {
+    logger.error(
+      `${modulePrefix} Eroare trimitere mail de notificare către ${userEmail}:`,
+      error
+    );
+    throw new Error(`Eroare trimitere mail de notificare.`);
   }
 }
