@@ -15,7 +15,7 @@ import "./routes/notificationRoutes";
 import notificationRoutes from "./routes/notificationRoutes";
 import "./cron/projectReportsJob";
 
-const app = express();
+export const app = express();
 
 const whitelistedDomains = ["http://localhost:3001"];
 

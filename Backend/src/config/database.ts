@@ -9,6 +9,14 @@ import { Project } from "../models/projects.model";
 import { Notification } from "../models/notifications.model";
 import { ProjectMembership } from "../models/projectMemberships.model";
 
+const isTest = process.env.NODE_ENV === 'test';
+
+if (isTest) {
+  console.log('🧪 Running in TEST mode - using test database:', process.env.PG_DB);
+} else {
+  console.log('🚀 Running in PRODUCTION mode - using database:', process.env.PG_DB);
+}
+
 export const sequelize = new Sequelize({
   dialect: PostgresDialect,
   database: process.env.PG_DB,

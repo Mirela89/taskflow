@@ -7,7 +7,7 @@ import { Op } from "@sequelize/core";
 import logger from "../logger/loggerConfig";
 import { sendWeeklyReport } from "../nodemailer/nodemailerSender";
 
-cron.schedule("* * * * *", async () => {
+cron.schedule("0 9 * * 1", async () => {
   logger.info("[Cron] Pornire generare rapoarte...");
 
   try {

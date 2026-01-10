@@ -5,7 +5,17 @@ import cookieParser from "cookie-parser";
 export default [
   cookieParser(),
   ((req, res, next) => {
-    const token = req.cookies.token as string | undefined;
+    // Caută token în cookie SAU în header
+    let token = req.cookies.token as string | undefined;
+    
+    // Dacă nu e în cookie, verifică header-ul Authorization
+    if (!token) {
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith('Bearer ')) {
+        token = authHeader.substring(7); // Remove 'Bearer ' prefix
+      }
+    }
+    
     if (!token) return res.status(401).json({ error: "Neautentificat." });
 
     try {
