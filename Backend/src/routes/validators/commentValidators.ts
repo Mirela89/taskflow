@@ -15,9 +15,9 @@ export const addCommentValidator = [
 export const getAllCommentsValidator = [
   param("taskId")
     .exists()
-    .withMessage("ID-ul comentariului este obligatoriu.")
+    .withMessage("ID-ul task-ului este obligatoriu.")
     .isInt()
-    .withMessage("ID-ul comentariului trebuie să fie un număr întreg."),
+    .withMessage("ID-ul task-ului trebuie să fie un număr întreg."),
 ];
 
 export const deleteCommentValidator = [
