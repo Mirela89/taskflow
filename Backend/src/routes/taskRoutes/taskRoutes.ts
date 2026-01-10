@@ -4,8 +4,9 @@ import { matchedData, validationResult } from "express-validator";
 import {
   addTaskValidator,
   assignTaskToMemberValidator,
-  myTasksFilterValidator
-  , editTaskValidator
+  myTasksFilterValidator,
+  editTaskValidator,
+  taskDetailsValidator,
 } from "../validators/taskValidators";
 import authMiddleware from "../../middleware/authMiddleware";
 import { Project } from "../../models/projects.model";
@@ -15,8 +16,8 @@ import { ProjectMembership } from "../../models/projectMemberships.model";
 import { FavoriteItem } from "../../models/favorites.model";
 import { Comment } from "../../models/comments.model";
 import { User } from "../../models/users.model";
-import { Notification } from "../../models/notifications.model";  
 import { NotificationService } from "../../services/notificationService";
+import logger from "../../logger/loggerConfig";
 
 const router = express.Router();
 
@@ -44,12 +45,17 @@ router.post(
       projectId: number;
       title: string;
       description: string;
-      status: "not_started" | "in_progress" | "stuck" | "in_testing" | "completed";
-      priority? : 'low' | 'medium' | 'high';
-      storyPointEstimate? : number;
-      dueDate? : string;
-      assignedTo? : number;
-      sprintId? : number;
+      status:
+        | "not_started"
+        | "in_progress"
+        | "stuck"
+        | "in_testing"
+        | "completed";
+      priority?: "low" | "medium" | "high";
+      storyPointEstimate?: number;
+      dueDate?: string;
+      assignedTo?: number;
+      sprintId?: number;
     };
 
     const userId = Number(req.user.id);
@@ -105,7 +111,7 @@ router.post(
         assignedTo: assignedTo,
         assignedBy: userId,
         createdBy: userId,
-        sprintId: sprintId
+        sprintId: sprintId,
       });
       if (assignedTo && Number(assignedTo) !== userId) {
         NotificationService.notify(
@@ -116,7 +122,7 @@ router.post(
       }
       res.status(201).json({ task: newTask });
     } catch (error: any) {
-      console.error("Eroare la crearea taskului:", error);
+      logger.error("Eroare la crearea taskului:", error);
       res.status(500).json({ error: "Eroare server" });
     }
   }
@@ -172,12 +178,14 @@ router.post(
       // 4. Verificăm dacă membrul țintă există și e în proiect
       // (Dacă memberId e null/0, înseamnă dez-asignare, deci sărim pasul)
       if (memberId) {
-          const membership = await ProjectMembership.findOne({
-            where: { projectId: project.id, userId: memberId },
+        const membership = await ProjectMembership.findOne({
+          where: { projectId: project.id, userId: memberId },
+        });
+        if (!membership) {
+          return res.status(400).json({
+            error: "Utilizatorul selectat nu face parte din acest proiect.",
           });
-          if (!membership) {
-            return res.status(400).json({ error: "Utilizatorul selectat nu face parte din acest proiect." });
-          }
+        }
       }
 
       // 5. SALVARE EFECTIVĂ A ASIGNĂRII
@@ -188,8 +196,10 @@ router.post(
       // 6. Notificare (Opțională - nu blochează asignarea dacă eșuează)
       if (memberId && memberId !== loggedInUserId) {
         const assigner = await User.findByPk(loggedInUserId);
-        const assignerName = assigner ? `${assigner.firstName} ${assigner.lastName}` : "Cineva";
-        
+        const assignerName = assigner
+          ? `${assigner.firstName} ${assigner.lastName}`
+          : "Cineva";
+
         NotificationService.notify(
           memberId,
           `Task-ul "${task.title}" ți-a fost asignat de către ${assignerName}.`,
@@ -202,133 +212,217 @@ router.post(
         message: "Task asignat cu succes.",
         task,
       });
-
     } catch (error) {
-      console.error("Eroare server assign-task:", error);
+      logger.error("Eroare server assign-task:", error);
       return res.status(500).json({ error: "Eroare server." });
     }
   }
 );
 
-router.get("/my-tasks", authMiddleware, myTasksFilterValidator, async (req: any, res: any) => {
+router.get(
+  "/my-tasks",
+  authMiddleware,
+  myTasksFilterValidator,
+  async (req: any, res: any) => {
     const userId = req.user.id;
 
     // Validarea și extragerea filtrelor
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
-        return res.status(400).json({
-            errors: errors.array()
-        });
+      return res.status(400).json({
+        errors: errors.array(),
+      });
     }
 
-    const {
-        status,
-        priority,
-        isFavorite
-    } = matchedData(req, {
-        locations: ["query"],
-        includeOptionals: true,
+    const { status, priority, isFavorite } = matchedData(req, {
+      locations: ["query"],
+      includeOptionals: true,
     }) as {
-        status ? : string;
-        priority ? : 'low' | 'medium' | 'high';
-        isFavorite ? : boolean;
+      status?: string;
+      priority?: "low" | "medium" | "high";
+      isFavorite?: boolean;
     };
 
     try {
-        // 1. Găsirea proiectelor create/manageriate
-        const createdProjects = await Project.findAll({
-            where: {
-                createdBy: userId
-            },
-            attributes: ["id"]
-        });
-        const createdProjectIds = createdProjects.map((p) => p.id);
+      // 1. Găsirea proiectelor create/manageriate
+      const createdProjects = await Project.findAll({
+        where: {
+          createdBy: userId,
+        },
+        attributes: ["id"],
+      });
+      const createdProjectIds = createdProjects.map((p) => p.id);
 
-        const managedMemberships = await ProjectMembership.findAll({
-            where: {
-                userId: userId,
-                userRoleInProject: "manager"
-            },
-            attributes: ["projectId"],
-        });
-        const managedProjectIds = managedMemberships.map((m) => m.projectId);
+      const managedMemberships = await ProjectMembership.findAll({
+        where: {
+          userId: userId,
+          userRoleInProject: "manager",
+        },
+        attributes: ["projectId"],
+      });
+      const managedProjectIds = managedMemberships.map((m) => m.projectId);
 
-        const allManagedProjectIds = [
-            ...new Set([...createdProjectIds, ...managedProjectIds]),
-        ];
+      const allManagedProjectIds = [
+        ...new Set([...createdProjectIds, ...managedProjectIds]),
+      ];
 
-        // 2. Preluarea TOATE task-urilor (Ineficient pentru DB mari, dar necesar pentru filtrarea în JS)
-        const tasks = await Task.findAll();
+      // 2. Preluarea TOATE task-urilor (Ineficient pentru DB mari, dar necesar pentru filtrarea în JS)
+      const tasks = await Task.findAll();
 
-        // 3. Filtrare în JavaScript (aplicând condiția de bază ȘI filtrele din query)
-        let relevantTasks = tasks.filter((task) => {
-            const isAssignedToMe = Number(task.assignedTo) === Number(userId);
-            const isInManagedProject = allManagedProjectIds.includes(
-                Number(task.projectId)
-            );
-
-            // Filtre Query (Status & Priority)
-            const matchesStatus = status ? task.status === status : true;
-            const matchesPriority = priority ? task.priority === priority : true;
-
-            // Condiția finală: (Asignat SAU Manageriat) ȘI (Status Match) ȘI (Priority Match)
-            return (isAssignedToMe || isInManagedProject) && matchesStatus && matchesPriority;
-        });
-
-        // 4. Preluarea Favoritelor
-        const userFavorites = await FavoriteItem.findAll({
-            where: {
-                userId: userId
-            },
-            attributes: ["taskId"],
-        });
-        const favoriteTaskIds = new Set(
-            userFavorites.map((f: any) => Number(f.taskId))
+      // 3. Filtrare în JavaScript (aplicând condiția de bază ȘI filtrele din query)
+      let relevantTasks = tasks.filter((task) => {
+        const isAssignedToMe = Number(task.assignedTo) === Number(userId);
+        const isInManagedProject = allManagedProjectIds.includes(
+          Number(task.projectId)
         );
 
-        // 5. Filtrare finală după Favorite (dacă isFavorite a fost cerut)
-        if (isFavorite !== undefined) {
-            relevantTasks = relevantTasks.filter(task => {
-                const isTaskFavorite = favoriteTaskIds.has(Number(task.id));
-                // Returnează doar task-urile unde starea de favorit se potrivește cu filtrul (true/false)
-                return isFavorite === isTaskFavorite;
+        // Filtre Query (Status & Priority)
+        const matchesStatus = status ? task.status === status : true;
+        const matchesPriority = priority ? task.priority === priority : true;
+
+        // Condiția finală: (Asignat SAU Manageriat) ȘI (Status Match) ȘI (Priority Match)
+        return (
+          (isAssignedToMe || isInManagedProject) &&
+          matchesStatus &&
+          matchesPriority
+        );
+      });
+
+      // 4. Preluarea Favoritelor
+      const userFavorites = await FavoriteItem.findAll({
+        where: {
+          userId: userId,
+        },
+        attributes: ["taskId"],
+      });
+      const favoriteTaskIds = new Set(
+        userFavorites.map((f: any) => Number(f.taskId))
+      );
+
+      // 5. Filtrare finală după Favorite (dacă isFavorite a fost cerut)
+      if (isFavorite !== undefined) {
+        relevantTasks = relevantTasks.filter((task) => {
+          const isTaskFavorite = favoriteTaskIds.has(Number(task.id));
+          // Returnează doar task-urile unde starea de favorit se potrivește cu filtrul (true/false)
+          return isFavorite === isTaskFavorite;
+        });
+      }
+
+      // 6. Asamblarea datelor (Preluarea Proiectului și Assignee-ului)
+      const tasksWithData = await Promise.all(
+        relevantTasks.map(async (task) => {
+          const project = await Project.findByPk(task.projectId);
+          const sprint = task.sprintId
+            ? await Sprint.findByPk(task.sprintId, {
+                attributes: ["id", "name", "startDate", "endDate"],
+              })
+            : null;
+          let assignee = null;
+          if (task.assignedTo) {
+            assignee = await User.findByPk(task.assignedTo, {
+              attributes: ["firstName", "lastName"],
             });
-        }
+          }
 
-        // 6. Asamblarea datelor (Preluarea Proiectului și Assignee-ului)
-        const tasksWithData = await Promise.all(
-            relevantTasks.map(async (task) => {
-                const project = await Project.findByPk(task.projectId);
-                const sprint = task.sprintId ? await Sprint.findByPk(task.sprintId, {
-                    attributes: ["id", "name", "startDate", "endDate"]
-                }) : null;
-                let assignee = null;
-                if (task.assignedTo) {
-                    assignee = await User.findByPk(task.assignedTo, {
-                        attributes: ["firstName", "lastName"],
-                    });
-                }
+          return {
+            ...task.toJSON(),
+            project: project ? project.toJSON() : null,
+            isFavorite: favoriteTaskIds.has(Number(task.id)),
+            assignee: assignee ? assignee.toJSON() : null,
+            sprint: sprint ? sprint.toJSON() : null,
+          };
+        })
+      );
 
-                return {
-                    ...task.toJSON(),
-                    project: project ? project.toJSON() : null,
-                    isFavorite: favoriteTaskIds.has(Number(task.id)),
-                    assignee: assignee ? assignee.toJSON() : null,
-                    sprint: sprint ? sprint.toJSON() : null
-                };
-            })
-        );
-
-        res.status(200).json({
-            tasks: tasksWithData
-        });
+      res.status(200).json({
+        tasks: tasksWithData,
+      });
     } catch (error: any) {
-        console.error("Eroare la preluarea taskurilor:", error);
-        res.status(500).json({
-            error: "Eroare server"
-        });
+      logger.error("Eroare la preluarea taskurilor:", error);
+      res.status(500).json({
+        error: "Eroare server",
+      });
     }
-});
+  }
+);
+
+router.get(
+  "/details/:taskId",
+  authMiddleware,
+  taskDetailsValidator,
+  async (req: any, res: any) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+    const { taskId } = matchedData(req, { locations: ["params"] }) as {
+      taskId: number;
+    };
+    const userId = Number(req.user.id);
+
+    try {
+      const taskInfo = await Task.findByPk(taskId, { attributes: ["id", "projectId"]});
+
+      if (!taskInfo)
+        return res.status(404).json({ error: "Task-ul nu a fost găsit." });
+      const projectInfo = await Project.findByPk(taskInfo.projectId, {attributes: ["id", "createdBy"]});
+      if (!projectInfo)
+        return res
+          .status(404)
+          .json({ error: "Proiectul asociat task-ului nu a fost găsit." });
+
+      const isProjectCreator =  String(projectInfo.createdBy) === String(userId)
+
+      const projectMembership = await ProjectMembership.findOne({
+        where: { projectId: projectInfo.id, userId },
+        attributes: ["userId", "userRoleInProject"]
+      });
+      const isProjectMember = String(projectMembership?.userId) === String(userId);
+
+      if (!isProjectCreator && !isProjectMember) {
+        return res.status(403).json({
+          error: "Nu ai permisiunea să vizualizezi detaliile acestui task.",
+        });
+      }
+
+      const taskData = await Task.findByPk(taskId)
+
+      const projectData = await Project.findByPk(taskData!.projectId, {
+        attributes: ["id", "name", "createdBy"],
+      });
+
+      const sprintData = taskData!.sprintId
+        ? await Sprint.findByPk(taskData!.sprintId, { attributes: ["id", "name"] })
+        : null;
+
+      const assigneeData = taskData!.assignedTo
+        ? await User.findByPk(taskData!.assignedTo, {
+            attributes: ["id", "firstName", "lastName"],
+          })
+        : null;
+
+      const favoriteData = await FavoriteItem.findOne({
+        where: { userId, taskId },
+        attributes: ["taskId"],
+      });
+
+      const taskDetails = {
+        ...taskData!.toJSON(),
+        project: projectData ? projectData.toJSON() : null,
+        sprint: sprintData ? sprintData.toJSON() : null,
+        assignee: assigneeData ? assigneeData.toJSON() : null,
+        isFavorite: !!favoriteData,
+      };
+
+      return res.status(200).json({ taskDetails });
+
+    } catch (error: any) {
+      logger.error("Eroare la preluarea detaliilor taskului:", error);
+      res.status(500).json({ error: "Eroare server" });
+    }
+  }
+);
+
 //edit status task
 router.put("/:taskId", authMiddleware, async (req: any, res: any) => {
   const { taskId } = req.params;
@@ -356,148 +450,11 @@ router.put("/:taskId", authMiddleware, async (req: any, res: any) => {
     await task.update({ status });
     res.status(200).json({ task });
   } catch (error: any) {
-    console.error("Eroare update task:", error);
+    logger.error("Eroare update task:", error);
     res.status(500).json({ error: "Eroare server" });
   }
 });
 
-/*
-router.put(
-  "/edit-task/:taskId",
-  authMiddleware,
-  editTaskValidator,
-  async (req: any, res: any) => {
-
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ errors: errors.array() });
-    }
-
-    const taskId = Number(req.params.taskId);
-    const userId = Number(req.user.id);
-
-    const {
-      title,
-      description,
-      status,
-      priority,
-      storyPointEstimate,
-      dueDate,
-      assignedTo,
-      sprintId,
-    } = matchedData(req, { locations: ["body"] }) as {
-      title?: string;
-      description?: string;
-      status?: "not_started" | "in_progress" | "stuck" | "in_testing" | "completed";
-      priority?: "low" | "medium" | "high";
-      storyPointEstimate?: number;
-      dueDate?: string;
-      assignedTo?: number;
-      sprintId?: number;
-    };
-
-    try {
-      // 1) Verificăm task-ul
-      const task = await Task.findByPk(taskId);
-      if (!task) {
-        return res.status(404).json({ error: "Task-ul nu există." });
-      }
-      const previousAssigneeId = task.assignedTo ? Number(task.assignedTo) : null;
-      // 2) Verificăm proiectul
-      const project = await Project.findByPk(task.projectId);
-      if (!project) {
-        return res.status(404).json({ error: "Proiectul nu există." });
-      }
-
-      // 3) Permisiuni
-      const isProjectCreator = Number(project.createdBy) === userId;
-
-      const managerMembership = await ProjectMembership.findOne({
-        where: {
-          projectId: project.id,
-          userId: userId,
-          userRoleInProject: "manager",
-        },
-      });
-
-      if (!isProjectCreator && !managerMembership) {
-        return res.status(403).json({
-          error: "Nu ai permisiunea să editezi un task în acest proiect.",
-        });
-      }
-
-      // 4) Validare Sprint nou (dacă e trimis)
-      if (sprintId) {
-        const sprint = await Sprint.findByPk(sprintId);
-        if (!sprint || sprint.projectId !== project.id) {
-          return res.status(400).json({
-            error: "Sprintul specificat nu există în acest proiect.",
-          });
-        }
-      }
-
-      if (title !== undefined) task.title = title;
-if (description !== undefined) task.description = description;
-if (status !== undefined) task.status = status;
-if (priority !== undefined) task.priority = priority;
-if (storyPointEstimate !== undefined)
-  task.storyPointEstimate = storyPointEstimate;
-if (sprintId !== undefined) task.sprintId = sprintId;
-
-if (dueDate !== undefined) {
-  task.dueDate = dueDate ? new Date(dueDate) : null;
-}
-
-// 6) Validare user asignat (dacă este trimis)
-if (assignedTo !== undefined) {
-  if (assignedTo === null || assignedTo === 0) {
-    task.assignedTo = null;
-  } else {
-    const memberExists = await User.findByPk(assignedTo);
-    if (!memberExists) {
-      return res.status(400).json({
-        error: "Utilizatorul specificat pentru asignare nu există.",
-      });
-    }
-
-    const isInProject = await ProjectMembership.findOne({
-      where: { projectId: project.id, userId: assignedTo },
-    });
-
-    if (!isInProject) {
-      return res.status(400).json({
-        error: "Utilizatorul nu face parte din acest proiect.",
-      });
-    }
-
-    task.assignedTo = assignedTo;
-  }
-}
-
-await task.save();
-
-      
-      
-      const newAssigneeId = task.assignedTo ? Number(task.assignedTo) : null;
-
-  if (newAssigneeId && newAssigneeId !== previousAssigneeId && newAssigneeId !== userId) {
-    NotificationService.notify(
-      newAssigneeId,
-      `Ți-a fost re-asignat task-ul: "${task.title}".`,
-      "task_assigned"
-    );
-  }
-      return res.status(200).json({
-        message: "Task editat cu succes.",
-        task,
-      });
-    } catch (error) {
-      console.error("Eroare server edit-task:", error);
-      return res.status(500).json({ error: "Eroare server." });
-    }
-  }
-);
-*/
 router.put(
   "/edit-task/:taskId",
   authMiddleware,
@@ -523,7 +480,12 @@ router.put(
     } = matchedData(req, { locations: ["body"] }) as {
       title?: string;
       description?: string;
-      status?: "not_started" | "in_progress" | "stuck" | "in_testing" | "completed";
+      status?:
+        | "not_started"
+        | "in_progress"
+        | "stuck"
+        | "in_testing"
+        | "completed";
       priority?: "low" | "medium" | "high";
       storyPointEstimate?: number;
       dueDate?: string;
@@ -541,7 +503,7 @@ router.put(
       const previousAssigneeId = task.assignedTo
         ? Number(task.assignedTo)
         : null;
-      
+
       const previousStatus = task.status; // Salvăm statusul vechi
 
       // 2) Verificăm proiectul
@@ -623,9 +585,7 @@ router.put(
       await task.save();
 
       // 7) Notificare reasignare
-      const newAssigneeId = task.assignedTo
-        ? Number(task.assignedTo)
-        : null;
+      const newAssigneeId = task.assignedTo ? Number(task.assignedTo) : null;
 
       if (
         newAssigneeId &&
@@ -641,12 +601,12 @@ router.put(
 
       if (status !== undefined && status !== previousStatus) {
         const targets = new Set<number>();
-        
+
         // Notificăm asignatul (dacă nu e el cel care a schimbat statusul)
         if (task.assignedTo && Number(task.assignedTo) !== userId) {
           targets.add(Number(task.assignedTo));
         }
-        
+
         // Notificăm creatorul task-ului (dacă nu e el cel care a schimbat statusul)
         if (task.createdBy && Number(task.createdBy) !== userId) {
           targets.add(Number(task.createdBy));
@@ -657,13 +617,15 @@ router.put(
           in_progress: "In Progress",
           stuck: "Stuck",
           in_testing: "In Testing",
-          completed: "Completed"
+          completed: "Completed",
         };
 
         for (const targetId of targets) {
           NotificationService.notify(
             targetId,
-            `Statusul task-ului "${task.title}" a fost schimbat în: ${statusLabels[status] || status}.`,
+            `Statusul task-ului "${task.title}" a fost schimbat în: ${
+              statusLabels[status] || status
+            }.`,
             "task_status_change"
           );
         }
@@ -674,19 +636,17 @@ router.put(
         task,
       });
     } catch (error) {
-      console.error("Eroare server edit-task:", error);
+      logger.error("Eroare server edit-task:", error);
       return res.status(500).json({ error: "Eroare server." });
     }
   }
 );
-
 
 router.delete("/:taskId", authMiddleware, async (req: any, res: any) => {
   const { taskId } = req.params;
   const loggedInUserId = Number(req.user.id);
 
   try {
-    
     const task = await Task.findByPk(taskId);
     if (!task) {
       return res.status(404).json({ error: "Task-ul nu există." });
@@ -694,7 +654,9 @@ router.delete("/:taskId", authMiddleware, async (req: any, res: any) => {
 
     const project = await Project.findByPk(task.projectId);
     if (!project) {
-      return res.status(404).json({ error: "Proiectul asociat task-ului nu există." });
+      return res
+        .status(404)
+        .json({ error: "Proiectul asociat task-ului nu există." });
     }
 
     // 3) Verifică drepturile utilizatorului: Creator sau Manager
@@ -712,7 +674,8 @@ router.delete("/:taskId", authMiddleware, async (req: any, res: any) => {
 
     if (!isProjectCreator && !isProjectManager) {
       return res.status(403).json({
-        error: "Nu ai permisiunea să ștergi acest task. Doar creatorul proiectului sau un manager al proiectului poate face acest lucru.",
+        error:
+          "Nu ai permisiunea să ștergi acest task. Doar creatorul proiectului sau un manager al proiectului poate face acest lucru.",
       });
     }
 
@@ -723,9 +686,8 @@ router.delete("/:taskId", authMiddleware, async (req: any, res: any) => {
     return res.status(200).json({
       message: `Task-ul cu ID-ul ${taskId} a fost șters cu succes.`,
     });
-
   } catch (error: any) {
-    console.error("Eroare la ștergerea task-ului:", error);
+    logger.error("Eroare la ștergerea task-ului:", error);
     return res.status(500).json({ error: "Eroare server" });
   }
 });

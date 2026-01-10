@@ -1,4 +1,4 @@
-import { body , query} from "express-validator";
+import { body , param, query} from "express-validator";
 
 export const addTaskValidator = [
   body("projectId")
@@ -89,4 +89,12 @@ export const editTaskValidator = [
   body("dueDate").optional().isISO8601(),
   body("assignedTo").optional().isNumeric(),
   body("sprintId").optional().isNumeric(),
+];
+
+export const taskDetailsValidator = [
+  param("taskId")
+    .exists()
+    .withMessage("ID-ul task-ului este obligatoriu.")
+    .isInt()
+    .withMessage("ID-ul task-ului trebuie să fie un număr întreg."),
 ];
