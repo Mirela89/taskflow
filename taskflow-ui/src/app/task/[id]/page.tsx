@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import axios from "@/lib/axios";
 import { useUser } from "@/contexts/UserContext";
 import { taskPriorityLabel, taskStatusLabel } from "@/lib/taskLabels";
@@ -86,7 +86,7 @@ interface ProjectDetailsResponse {
     id: number;
     name: string;
     createdBy?: number;
-    creator?: { id: number };
+    creator?: { id: number; firstName?: string; lastName?: string };
   };
   members?: Array<{
     userId: number;
@@ -170,15 +170,8 @@ export default function TaskDetailsPage() {
   const { user, loading: userLoading } = useUser();
   const router = useRouter();
   const params = useParams<{ id: string }>();
-  const searchParams = useSearchParams();
 
   const taskId = useMemo(() => Number(params?.id), [params]);
-  const projectIdFromQuery = useMemo(() => {
-    const raw = searchParams.get("projectId");
-    if (!raw) return null;
-    const n = Number(raw);
-    return Number.isFinite(n) ? n : null;
-  }, [searchParams]);
 
   const [task, setTask] = useState<TaskDetails | null>(null);
   const [loading, setLoading] = useState(true);
@@ -205,6 +198,11 @@ export default function TaskDetailsPage() {
       userRoleInProject: string;
     }>
   >([]);
+  const [projectCreator, setProjectCreator] = useState<{
+    id: number;
+    firstName?: string;
+    lastName?: string;
+  } | null>(null);
   const [loadingMembers, setLoadingMembers] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string>("");
   const [assigningLoading, setAssigningLoading] = useState(false);
@@ -226,98 +224,11 @@ export default function TaskDetailsPage() {
   });
 
   const loadTask = useCallback(async () => {
-    const res = await axios.get<{ tasks: TaskDetails[] }>("/tasks/my-tasks");
-    const selectedTask = (res.data.tasks || []).find(
-      (t) => Number(t.id) === taskId
+    const res = await axios.get<{ taskDetails: TaskDetails }>(
+      `/tasks/details/${taskId}`
     );
-    if (selectedTask) {
-      // Dacă avem projectId în query, completăm/normalizăm datele (ex: assignee.id)
-      if (projectIdFromQuery) {
-        const projectRes = await axios.get<ProjectDetailsResponse>(
-          `/project/${projectIdFromQuery}`
-        );
-        setAssignableMembers(projectRes.data.members || []);
-        // setAvailableSprints(extractSprints(projectRes.data.tasks || []));
-        setAvailableSprints((projectRes.data.sprints || []).map(s => ({ id: s.id, name: s.name })));
-        setMetaLoadedProjectId(projectRes.data.project.id);
-        const taskFromProject = (projectRes.data.tasks || []).find(
-          (t) => Number(t.id) === taskId
-        );
-        const createdBy =
-          projectRes.data.project.createdBy ?? projectRes.data.project.creator?.id;
-
-        setTask({
-          ...selectedTask,
-          projectId: projectRes.data.project.id,
-          project: {
-            id: projectRes.data.project.id,
-            name: projectRes.data.project.name,
-            createdBy,
-          },
-          assignedTo:
-            selectedTask.assignedTo ??
-            taskFromProject?.assignee?.id ??
-            null,
-          assignee: taskFromProject?.assignee
-            ? {
-              id: taskFromProject.assignee.id,
-              firstName: taskFromProject.assignee.firstName,
-              lastName: taskFromProject.assignee.lastName,
-            }
-            : selectedTask.assignee
-              ? {
-                id: selectedTask.assignee.id,
-                firstName: selectedTask.assignee.firstName,
-                lastName: selectedTask.assignee.lastName,
-              }
-              : null,
-        });
-        return;
-      }
-
-      setTask(selectedTask);
-      return;
-    }
-
-    if (projectIdFromQuery) {
-      const projectRes = await axios.get<ProjectDetailsResponse>(
-        `/project/${projectIdFromQuery}`
-      );
-      setAssignableMembers(projectRes.data.members || []);
-      // setAvailableSprints(extractSprints(projectRes.data.tasks || []));
-      setAvailableSprints((projectRes.data.sprints || []).map(s => ({ id: s.id, name: s.name })));
-      setMetaLoadedProjectId(projectRes.data.project.id);
-      const taskFromProject = (projectRes.data.tasks || []).find(
-        (t) => Number(t.id) === taskId
-      );
-      const createdBy =
-        projectRes.data.project.createdBy ?? projectRes.data.project.creator?.id;
-      setTask(
-        taskFromProject
-          ? {
-            ...taskFromProject,
-            projectId: projectRes.data.project.id,
-            project: {
-              id: projectRes.data.project.id,
-              name: projectRes.data.project.name,
-              createdBy,
-            },
-            assignedTo: taskFromProject.assignee?.id ?? null,
-            assignee: taskFromProject.assignee
-              ? {
-                id: taskFromProject.assignee.id,
-                firstName: taskFromProject.assignee.firstName,
-                lastName: taskFromProject.assignee.lastName,
-              }
-              : null,
-          }
-          : null
-      );
-      return;
-    }
-
-    setTask(null);
-  }, [projectIdFromQuery, taskId]);
+    setTask(res.data?.taskDetails ?? null);
+  }, [taskId]);
 
   useEffect(() => {
     if (userLoading) return;
@@ -470,6 +381,7 @@ export default function TaskDetailsPage() {
       setAssignableMembers(res.data.members || []);
       // setAvailableSprints(extractSprints(res.data.tasks || []));
       setAvailableSprints((res.data.sprints || []).map(s => ({ id: s.id, name: s.name })));
+      setProjectCreator(res.data.project.creator ?? null);
       setMetaLoadedProjectId(res.data.project.id);
     } catch (err: any) {
       toast.error(
@@ -492,6 +404,13 @@ export default function TaskDetailsPage() {
         return author ? { ...comment, user: author } : comment;
       });
       setComments(normalized);
+
+      const needsMembers =
+        normalized.some((comment) => !(comment.user || comment.User)) &&
+        assignableMembers.length === 0;
+      if (needsMembers) {
+        await ensureProjectMetaLoaded();
+      }
     } catch (err: any) {
       toast.error(
         err?.response?.data?.error || "Nu am putut încărca comentariile."
@@ -499,7 +418,7 @@ export default function TaskDetailsPage() {
     } finally {
       setLoadingComments(false);
     }
-  }, [task]);
+  }, [assignableMembers.length, ensureProjectMetaLoaded, task]);
 
   useEffect(() => {
     if (!task) return;
@@ -937,11 +856,20 @@ export default function TaskDetailsPage() {
                             const member = assignableMembers.find(
                               (m) => Number(m.userId) === Number(comment.authorId)
                             );
+                            const creatorLabel =
+                              projectCreator?.id != null &&
+                              Number(comment.authorId) === Number(projectCreator.id)
+                                ? [projectCreator.firstName, projectCreator.lastName]
+                                    .filter(Boolean)
+                                    .join(" ")
+                                : "";
                             const authorLabel = author
                               ? [author.firstName, author.lastName].filter(Boolean).join(" ")
                               : member
                                 ? `${member.firstName} ${member.lastName}`
-                                : `Autor #${comment.authorId}`;
+                                : creatorLabel
+                                  ? creatorLabel
+                                  : `Autor #${comment.authorId}`;
                             const isAdmin = user?.role === "admin";
                             const isTaskOwner =
                               task?.createdBy != null &&
@@ -1213,6 +1141,7 @@ export default function TaskDetailsPage() {
     </Container>
   );
 }
+
 
 
 
