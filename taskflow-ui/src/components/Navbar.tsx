@@ -8,10 +8,10 @@ import {
   Placeholder,
 } from "react-bootstrap";
 import { useRouter } from "next/navigation";
-
 import { useUser } from "@/contexts/UserContext";
 import { useSessionChecker } from "@/hooks/useSessionChecker";
 import Image from "next/image";
+import NotificationsDropdown from "@/components/NotificationsDropdown";
 
 export default function AppNavbar() {
   const router = useRouter();
@@ -68,6 +68,7 @@ export default function AppNavbar() {
 
               {!loading && user && (
                 <>
+                  <NotificationsDropdown />
                   <NavDropdown title={`Salut, ${user.firstName}`} align="end">
                     <NavDropdown.Item onClick={() => router.push("/my-account")}>
                       Contul meu
