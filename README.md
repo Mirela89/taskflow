@@ -47,7 +47,7 @@ Pentru a asigura o colaborare eficientă și un proces de dezvoltare transparent
 
 Schema bazei de date a fost concepută pentru a susține relațiile cheie dintre utilizatori, proiecte, taskuri și comentarii:
 
-
+![ERD – Arhitectura bazei de date](Anexe/Imagini/proiect_mops_db.png)
 
 **Entități Principale:**
 * **Utilizator:** Gestionează datele de login și rolul (Administrator, Manager, Membru).

@@ -65,14 +65,6 @@ interface Task {
   }
 }
 
-interface Comment {
-  id: number;
-  taskId: number;
-  authorId: number;
-  body: string;
-  createdAt: string;
-}
-
 interface ProjectMember {
   userId: number;
   firstName: string;
@@ -90,11 +82,8 @@ const MyTasksPage: NextPage = () => {
   const [updatingTaskId, setUpdatingTaskId] = useState<number | null>(null);
   const [togglingFavoriteId, setTogglingFavoriteId] = useState<number | null>(null);
   const [projectRoles, setProjectRoles] = useState<Record<number, string>>({});
-  const [showCommentsModal, setShowCommentsModal] = useState(false);
-  const [activeTaskForComments, setActiveTaskForComments] = useState<Task | null>(null);
-  const [comments, setComments] = useState<Comment[]>([]);
-  const [loadingComments, setLoadingComments] = useState(false);
-  const [newCommentText, setNewCommentText] = useState("");
+  const [commentCounts, setCommentCounts] = useState<Record<number, number>>({});
+  const [loadingCommentCounts, setLoadingCommentCounts] = useState(false);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [activeTaskForAssign, setActiveTaskForAssign] = useState<Task | null>(null);
   const [assignableMembers, setAssignableMembers] = useState<ProjectMember[]>([]);
@@ -113,6 +102,43 @@ const MyTasksPage: NextPage = () => {
   }, [searchParams]);
 
   const visibleTasks = favoritesOnly ? tasks.filter((t) => t.isFavorite) : tasks;
+
+  useEffect(() => {
+    if (tasks.length === 0) return;
+    let cancelled = false;
+    const fetchCounts = async () => {
+      try {
+        setLoadingCommentCounts(true);
+        const entries = await Promise.all(
+          tasks.map(async (task) => {
+            try {
+              const res = await axios.get<{ comments: Array<{ id: number }> }>(
+                `/tasks/comments/all/${task.id}`
+              );
+              return [task.id, res.data.comments?.length ?? 0] as const;
+            } catch {
+              return [task.id, 0] as const;
+            }
+          })
+        );
+        if (!cancelled) {
+          setCommentCounts((prev) => {
+            const next = { ...prev };
+            entries.forEach(([id, count]) => {
+              next[id] = count;
+            });
+            return next;
+          });
+        }
+      } finally {
+        if (!cancelled) setLoadingCommentCounts(false);
+      }
+    };
+    fetchCounts();
+    return () => {
+      cancelled = true;
+    };
+  }, [tasks]);
 
   useEffect(() => {
     if (userLoading) return;
@@ -259,32 +285,6 @@ const MyTasksPage: NextPage = () => {
       toast.error(err.response?.data?.error || "Eroare la asignare.");
     } finally {
       setAssigningLoading(false);
-    }
-  };
-
-  const handleOpenComments = async (task: Task) => {
-    setActiveTaskForComments(task);
-    setShowCommentsModal(true);
-    setLoadingComments(true);
-    setComments([]);
-    try {
-      const res = await axios.get<{ comments: Comment[] }>(`/tasks/${task.id}/comments`);
-      setComments(res.data.comments);
-    } catch (err) {
-      toast.error("Nu am putut încărca notițele.");
-    } finally {
-      setLoadingComments(false);
-    }
-  };
-
-  const handleAddComment = async () => {
-    if (!activeTaskForComments || !newCommentText.trim()) return;
-    try {
-      const res = await axios.post(`/tasks/${activeTaskForComments.id}/comments`, { content: newCommentText });
-      setComments([...comments, res.data.comment]);
-      setNewCommentText("");
-    } catch (err) {
-      toast.error("Nu am putut salva notița.");
     }
   };
 
@@ -466,18 +466,17 @@ const MyTasksPage: NextPage = () => {
               {/* Dacă nu poate vedea steluța, ajustăm spațierea */}
               {!canSeeFavorite && <div style={{ width: '24px' }}></div>}
               
-              <Button
-                variant="light"
-                size="sm"
-                className="p-1 border-0 text-muted d-flex align-items-center"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleOpenComments(task);
-                }}
-                title="Vezi/Adaugă notițe"
+              <div
+                className="d-flex align-items-center text-muted"
+                title={`Comentarii: ${commentCounts[task.id] ?? 0}`}
               >
                 <FaRegStickyNote className="fs-6" />
-              </Button>
+                <span className="ms-1 small">
+                  {loadingCommentCounts && commentCounts[task.id] === undefined
+                    ? "..."
+                    : commentCounts[task.id] ?? 0}
+                </span>
+              </div>
 
               <small className="text-muted fw-bold ms-1 text-truncate" style={{ maxWidth: '150px' }}>
                 {task.project?.name || "Proiect necunoscut"}
@@ -593,65 +592,6 @@ const MyTasksPage: NextPage = () => {
   })}
         </Row>
       )}
-      <Modal show={showCommentsModal} onHide={() => setShowCommentsModal(false)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>Notițe: {activeTaskForComments?.title}</Modal.Title>
-        </Modal.Header>
-        <Modal.Body className="bg-light" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
-          {loadingComments ? (
-            <div className="text-center py-3">
-              <Spinner animation="border" size="sm" /> Se încarcă notițele...
-            </div>
-          ) : (
-            <>
-              {comments.length === 0 ? (
-                <p className="text-muted text-center">Nu există notițe pentru acest task.</p>
-              ) : (
-                <div className="d-flex flex-column gap-2">
-                  {comments.map((comment) => (
-                    <Card key={comment.id} className="border-0 shadow-sm">
-                      <Card.Body className="py-2 px-3">
-                        <div className="d-flex justify-content-between align-items-center mb-1">
-                          <small className="fw-bold text-primary">Autor #{comment.authorId}</small>
-                          <small className="text-muted" style={{ fontSize: '0.75rem' }}>
-                            {formatDateTime(comment.createdAt)}
-                          </small>
-                        </div>
-                        <div className="text-dark" style={{ whiteSpace: 'pre-wrap' }}>
-                          {comment.body}
-                        </div>
-                      </Card.Body>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-        </Modal.Body>
-        <Modal.Footer>
-          <div className="w-100">
-            <Form.Group className="mb-2">
-              <Form.Control
-                as="textarea"
-                rows={2}
-                placeholder="Scrie o notiță..."
-                value={newCommentText}
-                onChange={(e) => setNewCommentText(e.target.value)}
-              />
-            </Form.Group>
-            <div className="d-flex justify-content-end">
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleAddComment}
-                disabled={!newCommentText.trim()}
-              >
-                Adaugă Notiță
-              </Button>
-            </div>
-          </div>
-        </Modal.Footer>
-      </Modal>
       <Modal show={showAssignModal} onHide={() => setShowAssignModal(false)} centered size="sm">
         <Modal.Header closeButton>
           <Modal.Title className="fs-5">Asignează Task</Modal.Title>
