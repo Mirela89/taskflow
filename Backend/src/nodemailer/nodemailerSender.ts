@@ -99,3 +99,25 @@ export async function sendNotification(
     throw new Error(`Eroare trimitere mail de notificare.`);
   }
 }
+
+export async function sendWeeklyReport(
+  userEmail: string,
+  managerName: string,
+  htmlContent: string
+): Promise<void> {
+  const { EMAIL } = process.env as { EMAIL: string };
+
+  try {
+    await transporter.sendMail({
+      from: EMAIL,
+      to: userEmail,
+      subject: `📊 TaskFlow: Raport Săptămânal - Manager ${managerName}`,
+      html: htmlContent, 
+    });
+
+    logger.info(`${modulePrefix} Raport săptămânal trimis către ${userEmail}`);
+  } catch (error) {
+    logger.error(`${modulePrefix} Eroare trimitere raport către ${userEmail}:`, error);
+    throw new Error(`Eroare trimitere raport săptămânal.`);
+  }
+}

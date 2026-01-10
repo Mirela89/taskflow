@@ -13,6 +13,7 @@ import adminRoutes from "./routes/adminRoutes";
 import sprintRoutes from "./routes/sprintRoutes";
 import "./routes/notificationRoutes";
 import notificationRoutes from "./routes/notificationRoutes";
+import "./cron/projectReportsJob";
 
 const app = express();
 
