@@ -6,10 +6,10 @@ const modulePrefix = "[EmailSender]";
 
 function getEmailSubject(type: NotificationType): string {
   const subjects: Record<NotificationType, string> = {
-    task_assigned: "TaskFlow: Ai primit un task nou",
-    task_status_change: "TaskFlow: Statusul unui task s-a schimbat",
-    task_updated: "TaskFlow: Un task a fost actualizat",
-    new_comment: "TaskFlow: Comentariu nou pe un task",
+    task_assigned: "[TaskFlow] - Ai primit un task nou",
+    task_status_change: "[TaskFlow] - Statusul unui task s-a schimbat",
+    task_updated: "[TaskFlow] - Un task a fost actualizat",
+    new_comment: "[TaskFlow] - Comentariu nou pe un task",
   };
 
   return subjects[type];
@@ -44,7 +44,7 @@ export async function sendConfirmationEmail(
     await transporter.sendMail({
       from: EMAIL,
       to: userEmail,
-      subject: "Bine ai venit! Confirmă-ți contul",
+      subject: "[TaskFlow] Bine ai venit! Confirmă-ți contul",
       text: `Salut! Mulțumim că te-ai înregistrat. Pentru a activa contul tău, te rugăm să accesezi link-ul de mai jos:\n\n${confirmationLink}`,
       html: `
         <p>Salut!</p>
@@ -102,8 +102,8 @@ export async function sendNotification(
 
 export async function sendWeeklyReport(
   userEmail: string,
-  managerName: string,
-  htmlContent: string
+  htmlContent: string,
+  subject: string
 ): Promise<void> {
   const { EMAIL } = process.env as { EMAIL: string };
 
@@ -111,7 +111,7 @@ export async function sendWeeklyReport(
     await transporter.sendMail({
       from: EMAIL,
       to: userEmail,
-      subject: `📊 TaskFlow: Raport Săptămânal - Manager ${managerName}`,
+      subject,
       html: htmlContent, 
     });
 
