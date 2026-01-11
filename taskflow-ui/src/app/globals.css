@@ -293,3 +293,34 @@ a {
 .sp-square--done {
   background-color: #d1e7dd; /* verde deschis, ca "done" */
 }
+
+/* Backdrop transparent + blur */
+
+/* Backdrop cu blur + fără întunecare */
+.modal-backdrop {
+  background-color: rgba(255, 255, 255, 0.10);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.modal-backdrop.show {
+  opacity: 0.12;
+  background-color: rgba(255, 255, 255, 0.1); /* NU negru */
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.modal-content {
+  border: none !important;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+.modal.fade .modal-dialog {
+  transform: scale(0.95);
+  transition: transform 0.2s ease-out;
+}
+
+.modal.show .modal-dialog {
+  transform: scale(1);
+}

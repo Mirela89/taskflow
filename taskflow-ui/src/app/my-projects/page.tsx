@@ -16,6 +16,7 @@ import {
   Alert,
   Badge,
   Form,
+  Modal,
 } from "react-bootstrap";
 import { useUser } from "@/contexts/UserContext";
 import { toast } from "react-toastify";
@@ -48,7 +49,8 @@ const MyProjectsPage: NextPage = () => {
   const [error, setError] = useState<string | null>(null);
 
   // ---- state pentru formularul de adăugare membru ----
-  const [showAddMemberFor, setShowAddMemberFor] = useState<number | null>(null);
+  // const [showAddMemberFor, setShowAddMemberFor] = useState<number | null>(null);
+  const [addMemberProjectId, setAddMemberProjectId] = useState<number | null>(null);
   const [newUserEmail, setNewUserEmail] = useState<string>("");
   const [newUserRole, setNewUserRole] = useState<"member" | "manager">(
     "member"
@@ -57,7 +59,9 @@ const MyProjectsPage: NextPage = () => {
   const [addMemberError, setAddMemberError] = useState<string | null>(null);
 
   // ---- state pentru formularul de adăugare task ----
-  const [showAddTaskFor, setShowAddTaskFor] = useState<number | null>(null);
+  // const [showAddTaskFor, setShowAddTaskFor] = useState<number | null>(null);
+  const [addTaskProjectId, setAddTaskProjectId] = useState<number | null>(null);
+  const [loadingTaskMeta, setLoadingTaskMeta] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDescription, setTaskDescription] = useState("");
   const [taskStatus, setTaskStatus] = useState<
@@ -80,6 +84,15 @@ const MyProjectsPage: NextPage = () => {
 
   const [projectSprints, setProjectSprints] = useState<Record<number, ProjectSprint[]>>({});
   const [taskSprintId, setTaskSprintId] = useState<string>("");
+
+  const showAddMemberModal = addMemberProjectId !== null;
+  const showAddTaskModal = addTaskProjectId !== null;
+
+  const currentMembers =
+    addTaskProjectId ? (projectMembers[addTaskProjectId] || []) : [];
+
+  const currentSprints =
+    addTaskProjectId ? (projectSprints[addTaskProjectId] || []) : [];
 
 
   useEffect(() => {
@@ -166,24 +179,28 @@ const MyProjectsPage: NextPage = () => {
 
   // ---- Membri ----
   const handleOpenAddMember = (projectId: number) => {
-    setShowAddMemberFor((current) =>
-      current === projectId ? null : projectId
-    );
+    setAddMemberProjectId(projectId);
     setNewUserEmail("");
     setNewUserRole("member");
     setAddMemberError(null);
   };
 
-  const handleAddMember = async (projectId: number) => {
+  const handleCloseAddMember = () => {
+    setAddMemberProjectId(null);
+    setNewUserEmail("");
+    setNewUserRole("member");
+    setAddMemberError(null);
+  };
+
+  const handleAddMember = async () => {
     setAddMemberError(null);
 
-    // validare minimală pentru email
+    if (!addMemberProjectId) return;
+
     if (!newUserEmail.trim()) {
       setAddMemberError("Adresa de email este obligatorie.");
       return;
     }
-
-    // (opțional) o validare foarte simplă de formă
     if (!newUserEmail.includes("@")) {
       setAddMemberError("Te rog introdu o adresă de email validă.");
       return;
@@ -192,15 +209,13 @@ const MyProjectsPage: NextPage = () => {
     try {
       setAddMemberLoading(true);
       await axios.post("/project/add-member", {
-        projectId,
+        projectId: addMemberProjectId,
         newUserEmail,
         newUserRole,
       });
 
       toast.success("Membru adăugat cu succes.");
-      setShowAddMemberFor(null);
-      setNewUserEmail("");
-      setNewUserRole("member");
+      handleCloseAddMember();
     } catch (err: any) {
       const msg =
         err.response?.data?.error ||
@@ -214,8 +229,7 @@ const MyProjectsPage: NextPage = () => {
 
   // ---- Taskuri ----
   const handleOpenAddTask = async (projectId: number) => {
-    // dacă apăsăm a doua oară, închidem formularul
-    setShowAddTaskFor((current) => (current === projectId ? null : projectId));
+    setAddTaskProjectId(projectId);
 
     setTaskTitle("");
     setTaskDescription("");
@@ -227,12 +241,29 @@ const MyProjectsPage: NextPage = () => {
     setAddTaskError(null);
     setTaskSprintId("");
 
-    // încărcăm membrii pentru acest proiect (dacă nu sunt deja)
-    await loadProjectMembers(projectId);
+    setLoadingTaskMeta(true);
+    await loadProjectMembers(projectId); // aici se încarcă și sprints la tine
+    setLoadingTaskMeta(false);
   };
 
-  const handleAddTask = async (projectId: number) => {
+  const handleCloseAddTask = () => {
+    setAddTaskProjectId(null);
+
+    setTaskTitle("");
+    setTaskDescription("");
+    setTaskStatus("not_started");
+    setTaskPriority("");
+    setTaskStoryPoints(0);
+    setTaskDueDate("");
+    setTaskAssignedTo("");
     setAddTaskError(null);
+    setTaskSprintId("");
+  };
+
+  const handleAddTask = async () => {
+    setAddTaskError(null);
+
+    if (!addTaskProjectId) return;
 
     if (!taskTitle.trim()) {
       setAddTaskError("Titlul taskului este obligatoriu.");
@@ -241,14 +272,8 @@ const MyProjectsPage: NextPage = () => {
 
     let storyPointEstimateNumber: number | undefined = undefined;
     if (taskStoryPoints !== 0) {
-      if (
-        !Number.isInteger(taskStoryPoints) ||
-        taskStoryPoints < 1 ||
-        taskStoryPoints > 999
-      ) {
-        setAddTaskError(
-          "Story points trebuie să fie un număr întreg între 1 și 999."
-        );
+      if (!Number.isInteger(taskStoryPoints) || taskStoryPoints < 1 || taskStoryPoints > 999) {
+        setAddTaskError("Story points trebuie să fie un număr întreg între 1 și 999.");
         return;
       }
       storyPointEstimateNumber = taskStoryPoints;
@@ -256,24 +281,12 @@ const MyProjectsPage: NextPage = () => {
 
     const priority = taskPriority === "" ? undefined : taskPriority;
     const sprintId = taskSprintId ? Number(taskSprintId) : undefined;
-
-    // validare opțională pentru assignedTo
-    let assignedToNumber: number | undefined = undefined;
-    if (taskAssignedTo.trim() !== "") {
-      const parsed = Number(taskAssignedTo);
-      if (!parsed || parsed <= 0 || !Number.isInteger(parsed)) {
-        setAddTaskError(
-          "ID-ul utilizatorului trebuie să fie un număr întreg pozitiv."
-        );
-        return;
-      }
-      assignedToNumber = parsed;
-    }
+    const assignedToNumber = taskAssignedTo ? Number(taskAssignedTo) : undefined;
 
     try {
       setAddTaskLoading(true);
       await axios.post("/tasks/add", {
-        projectId,
+        projectId: addTaskProjectId,
         title: taskTitle.trim(),
         description: taskDescription.trim() || undefined,
         status: taskStatus,
@@ -285,15 +298,7 @@ const MyProjectsPage: NextPage = () => {
       });
 
       toast.success("Task creat cu succes.");
-      setShowAddTaskFor(null);
-      setTaskTitle("");
-      setTaskDescription("");
-      setTaskStatus("not_started");
-      setTaskPriority("");
-      setTaskStoryPoints(0);
-      setTaskDueDate("");
-      setTaskAssignedTo("");
-      setTaskSprintId("");
+      handleCloseAddTask();
     } catch (err: any) {
       const msg =
         err.response?.data?.error ||
@@ -391,9 +396,7 @@ const MyProjectsPage: NextPage = () => {
                             size="sm"
                             onClick={() => handleOpenAddMember(project.id)}
                           >
-                            {showAddMemberFor === project.id
-                              ? "Anulează"
-                              : "Adaugă membru"}
+                            Adaugă membru
                           </Button>
                         )}
 
@@ -403,29 +406,27 @@ const MyProjectsPage: NextPage = () => {
                             size="sm"
                             onClick={() => handleOpenAddTask(project.id)}
                           >
-                            {showAddTaskFor === project.id
-                              ? "Anulează task"
-                              : "Adaugă task"}
+                            Adaugă task
                           </Button>
                         )}
                       </div>
 
                       {/* formular adăugare membru */}
-                      {canManageMembers && showAddMemberFor === project.id && (
-                        <div className="mt-2">
+                      {/* ---- MODAL: Adaugă membru ---- */}
+                      <Modal show={showAddMemberModal} onHide={handleCloseAddMember} centered>
+                        <Modal.Header closeButton>
+                          <Modal.Title>Adaugă membru</Modal.Title>
+                        </Modal.Header>
+
+                        <Modal.Body>
                           {addMemberError && (
                             <Alert variant="danger" className="py-1 mb-2">
                               {addMemberError}
                             </Alert>
                           )}
 
-                          <Form.Group
-                            className="mb-2"
-                            controlId={`userEmail-${project.id}`}
-                          >
-                            <Form.Label className="mb-1">
-                              Email utilizator
-                            </Form.Label>
+                          <Form.Group className="mb-2">
+                            <Form.Label className="mb-1">Email utilizator</Form.Label>
                             <Form.Control
                               type="email"
                               value={newUserEmail}
@@ -434,54 +435,42 @@ const MyProjectsPage: NextPage = () => {
                             />
                           </Form.Group>
 
-                          <Form.Group
-                            className="mb-2"
-                            controlId={`role-${project.id}`}
-                          >
-                            <Form.Label className="mb-1">
-                              Rol în proiect
-                            </Form.Label>
+                          <Form.Group className="mb-2">
+                            <Form.Label className="mb-1">Rol în proiect</Form.Label>
                             <Form.Select
                               value={newUserRole}
-                              onChange={(e) =>
-                                setNewUserRole(
-                                  e.target.value as "member" | "manager"
-                                )
-                              }
+                              onChange={(e) => setNewUserRole(e.target.value as "member" | "manager")}
                             >
                               <option value="member">Membru</option>
                               <option value="manager">Manager</option>
                             </Form.Select>
                           </Form.Group>
+                        </Modal.Body>
 
-                          <div className="d-flex justify-content-end">
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={() => handleAddMember(project.id)}
-                              disabled={addMemberLoading}
-                            >
-                              {addMemberLoading
-                                ? "Se adaugă..."
-                                : "Confirmă adăugarea"}
-                            </Button>
-                          </div>
-                        </div>
-                      )}
+                        <Modal.Footer>
+                          <Button variant="secondary" onClick={handleCloseAddMember} disabled={addMemberLoading}>
+                            Anulează
+                          </Button>
+                          <Button variant="primary" onClick={handleAddMember} disabled={addMemberLoading}>
+                            {addMemberLoading ? "Se adaugă..." : "Confirmă"}
+                          </Button>
+                        </Modal.Footer>
+                      </Modal>
 
-                      {/* formular adăugare task */}
-                      {canAddTasks && showAddTaskFor === project.id && (
-                        <div className="mt-3">
+                      {/* ---- MODAL: Adaugă task ---- */}
+                      <Modal show={showAddTaskModal} onHide={handleCloseAddTask} centered size="lg" scrollable>
+                        <Modal.Header closeButton>
+                          <Modal.Title>Adaugă task</Modal.Title>
+                        </Modal.Header>
+
+                        <Modal.Body>
                           {addTaskError && (
                             <Alert variant="danger" className="py-1 mb-2">
                               {addTaskError}
                             </Alert>
                           )}
 
-                          <Form.Group
-                            className="mb-2"
-                            controlId={`taskTitle-${project.id}`}
-                          >
+                          <Form.Group className="mb-2">
                             <Form.Label className="mb-1">Titlu task</Form.Label>
                             <Form.Control
                               type="text"
@@ -491,39 +480,25 @@ const MyProjectsPage: NextPage = () => {
                             />
                           </Form.Group>
 
-                          <Form.Group
-                            className="mb-2"
-                            controlId={`taskDesc-${project.id}`}
-                          >
+                          <Form.Group className="mb-2">
                             <Form.Label className="mb-1">Descriere</Form.Label>
                             <Form.Control
                               as="textarea"
                               rows={2}
                               value={taskDescription}
-                              onChange={(e) =>
-                                setTaskDescription(e.target.value)
-                              }
+                              onChange={(e) => setTaskDescription(e.target.value)}
                               placeholder="Detalii despre task..."
                             />
                           </Form.Group>
 
                           <Row className="mb-2">
                             <Col xs={6}>
-                              <Form.Group
-                                controlId={`taskStatus-${project.id}`}
-                              >
+                              <Form.Group>
                                 <Form.Label className="mb-1">Status</Form.Label>
                                 <Form.Select
                                   value={taskStatus}
                                   onChange={(e) =>
-                                    setTaskStatus(
-                                      e.target.value as
-                                      | "not_started"
-                                      | "in_progress"
-                                      | "stuck"
-                                      | "in_testing"
-                                      | "finished"
-                                    )
+                                    setTaskStatus(e.target.value as any)
                                   }
                                 >
                                   <option value="not_started">Neînceput</option>
@@ -536,23 +511,11 @@ const MyProjectsPage: NextPage = () => {
                             </Col>
 
                             <Col xs={6}>
-                              <Form.Group
-                                controlId={`taskPriority-${project.id}`}
-                              >
-                                <Form.Label className="mb-1">
-                                  Prioritate
-                                </Form.Label>
+                              <Form.Group>
+                                <Form.Label className="mb-1">Prioritate</Form.Label>
                                 <Form.Select
                                   value={taskPriority}
-                                  onChange={(e) =>
-                                    setTaskPriority(
-                                      e.target.value as
-                                      | ""
-                                      | "low"
-                                      | "medium"
-                                      | "high"
-                                    )
-                                  }
+                                  onChange={(e) => setTaskPriority(e.target.value as any)}
                                 >
                                   <option value="">Selectează...</option>
                                   <option value="low">Scăzută</option>
@@ -563,113 +526,66 @@ const MyProjectsPage: NextPage = () => {
                             </Col>
                           </Row>
 
-                          <Form.Group
-                            controlId={`storyPointEstimate-${project.id}`}
-                          >
-                            <Form.Label className="mb-1">
-                              Estimare Story Points
-                            </Form.Label>
+                          <Form.Group className="mb-2">
+                            <Form.Label className="mb-1">Estimare Story Points</Form.Label>
                             <Form.Control
                               type="number"
                               min={0}
                               max={999}
                               step={1}
                               value={taskStoryPoints}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setTaskStoryPoints(
-                                  val === "" ? 0 : Number(val)
-                                );
-                              }}
+                              onChange={(e) => setTaskStoryPoints(e.target.value === "" ? 0 : Number(e.target.value))}
                             />
-                            <Form.Text className="text-muted">
-                              0 înseamnă că nu are o estimare.
-                            </Form.Text>
+                            <Form.Text className="text-muted">0 înseamnă că nu are o estimare.</Form.Text>
                           </Form.Group>
 
-                          <Form.Group
-                            className="mb-2"
-                            controlId={`taskAssignedTo-${project.id}`}
-                          >
-                            <Form.Label className="mb-1">
-                              Membru responsabil (opțional)
-                            </Form.Label>
-
+                          <Form.Group className="mb-2">
+                            <Form.Label className="mb-1">Membru responsabil (opțional)</Form.Label>
                             <Form.Select
                               value={taskAssignedTo}
-                              onChange={(e) =>
-                                setTaskAssignedTo(e.target.value)
-                              }
+                              onChange={(e) => setTaskAssignedTo(e.target.value)}
+                              disabled={loadingTaskMeta}
                             >
                               <option value="">Neasignat</option>
-
-                              {(projectMembers[project.id] || []).map(
-                                (member) => (
-                                  <option
-                                    key={member.userId}
-                                    value={member.userId.toString()}
-                                  >
-                                    {member.firstName} {member.lastName}
-                                  </option>
-                                )
-                              )}
+                              {currentMembers.map((m) => (
+                                <option key={m.userId} value={String(m.userId)}>
+                                  {m.firstName} {m.lastName}
+                                </option>
+                              ))}
                             </Form.Select>
-
-                            <Form.Text className="text-muted">
-                              Lasă „Neasignat” dacă nu vrei să atribui încă
-                              taskul.
-                            </Form.Text>
                           </Form.Group>
 
-                          <Form.Group className="mb-2" controlId={`taskSprint-${project.id}`}>
+                          <Form.Group className="mb-2">
                             <Form.Label className="mb-1">Sprint (opțional)</Form.Label>
-
                             <Form.Select
                               value={taskSprintId}
                               onChange={(e) => setTaskSprintId(e.target.value)}
+                              disabled={loadingTaskMeta}
                             >
                               <option value="">Fără sprint</option>
-
-                              {(projectSprints[project.id] || []).map((sp) => (
+                              {currentSprints.map((sp) => (
                                 <option key={sp.id} value={String(sp.id)}>
                                   {sp.name}
                                 </option>
                               ))}
                             </Form.Select>
-
-                            <Form.Text className="text-muted">
-                              Selectează un sprint sau lasă „Fără sprint”.
-                            </Form.Text>
                           </Form.Group>
 
-                          <Form.Group
-                            className="mb-2"
-                            controlId={`taskDue-${project.id}`}
-                          >
-                            <Form.Label className="mb-1">
-                              Deadline (opțional)
-                            </Form.Label>
-                            <Form.Control
-                              type="date"
-                              value={taskDueDate}
-                              onChange={(e) => setTaskDueDate(e.target.value)}
-                            />
+                          <Form.Group className="mb-2">
+                            <Form.Label className="mb-1">Deadline (opțional)</Form.Label>
+                            <Form.Control type="date" value={taskDueDate} onChange={(e) => setTaskDueDate(e.target.value)} />
                           </Form.Group>
+                        </Modal.Body>
 
-                          <div className="d-flex justify-content-end">
-                            <Button
-                              variant="success"
-                              size="sm"
-                              onClick={() => handleAddTask(project.id)}
-                              disabled={addTaskLoading}
-                            >
-                              {addTaskLoading
-                                ? "Se salvează..."
-                                : "Creează task"}
-                            </Button>
-                          </div>
-                        </div>
-                      )}
+                        <Modal.Footer>
+                          <Button variant="secondary" onClick={handleCloseAddTask} disabled={addTaskLoading}>
+                            Anulează
+                          </Button>
+                          <Button variant="success" onClick={handleAddTask} disabled={addTaskLoading}>
+                            {addTaskLoading ? "Se salvează..." : "Creează task"}
+                          </Button>
+                        </Modal.Footer>
+                      </Modal>
                     </Card.Footer>
                   )}
                 </Card>
