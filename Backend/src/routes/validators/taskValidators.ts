@@ -43,7 +43,7 @@ export const assignTaskToMemberValidator = [
     .toInt(),
 
   body("memberId")
-    .isInt({ min: 1 })
+    .isInt({ min: 0 })
     .withMessage("memberId trebuie să fie un număr întreg pozitiv.")
     .toInt(),
 ];

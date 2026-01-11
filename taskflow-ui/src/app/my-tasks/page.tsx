@@ -72,6 +72,11 @@ interface ProjectMember {
   userRoleInProject: "member" | "manager";
 }
 
+interface UserPublicData {
+  firstName: string;
+  lastName: string;
+}
+
 const MyTasksPage: NextPage = () => {
   const { user, loading: userLoading } = useUser();
   const router = useRouter();
@@ -91,6 +96,7 @@ const MyTasksPage: NextPage = () => {
   const [selectedMemberId, setSelectedMemberId] = useState<string>("");
   const [assigningLoading, setAssigningLoading] = useState(false);
   const [deletingTaskId, setDeletingTaskId] = useState<number | null>(null);
+  const [userPublic, setUserPublic] = useState<UserPublicData | null>(null);
 
   const canSeeTeamTasks = Object.values(projectRoles).some(
     (r) => r === "manager" || r === "creator"
@@ -142,10 +148,28 @@ const MyTasksPage: NextPage = () => {
 
   useEffect(() => {
     if (userLoading) return;
+    if (!user) return;
+
+    const loadUserPublic = async () => {
+      try {
+        const res = await axios.get<{ user: UserPublicData }>("/user/user-public-data");
+        setUserPublic(res.data.user);
+      } catch {
+        setUserPublic(null);
+      }
+    };
+
+    loadUserPublic();
+  }, [user, userLoading]);
+
+  useEffect(() => {
+    if (userLoading) return;
     if (!user) {
       router.replace("/login");
       return;
     }
+
+
     const fetchAllData = async () => {
       try {
         setLoading(true);
@@ -182,10 +206,10 @@ const MyTasksPage: NextPage = () => {
                 assignedTo: t.assignedTo ?? t.assignee?.id ?? undefined,
                 assignee: t.assignee
                   ? {
-                      id: t.assignee.id,
-                      firstName: t.assignee.firstName,
-                      lastName: t.assignee.lastName,
-                    }
+                    id: t.assignee.id,
+                    firstName: t.assignee.firstName,
+                    lastName: t.assignee.lastName,
+                  }
                   : undefined,
               }));
               allTasks = [...allTasks, ...formattedTasks];
@@ -253,7 +277,8 @@ const MyTasksPage: NextPage = () => {
 
   const handleAssignSubmit = async () => {
     if (!activeTaskForAssign) return;
-    const targetId = selectedMemberId ? Number(selectedMemberId) : null;
+    // const targetId = selectedMemberId ? Number(selectedMemberId) : null;
+    const targetId = selectedMemberId ? Number(selectedMemberId) : 0;
     try {
       setAssigningLoading(true);
       await axios.post("/tasks/assign-task", {
@@ -272,8 +297,10 @@ const MyTasksPage: NextPage = () => {
             : undefined;
           return {
             ...task,
-            assignedTo: targetId || undefined,
-            assignee: newAssignee
+            // assignedTo: targetId || undefined,
+            // assignee: newAssignee
+            assignedTo: targetId === 0 ? undefined : targetId,
+            assignee: targetId === 0 ? undefined : newAssignee
           };
         }
         return task;
@@ -298,7 +325,15 @@ const MyTasksPage: NextPage = () => {
     const userRole = projectRoles[task.projectId];
     const canManage = userRole === "manager" || userRole === "creator";
     const assignedUserId = task.assignedTo ?? task.assignee?.id ?? null;
-    const isAssignedToMe = assignedUserId != null && Number(assignedUserId) === Number(user.id);
+    // const isAssignedToMe = assignedUserId != null && Number(assignedUserId) === Number(user.id);
+    const myFirstName = (userPublic?.firstName ?? user.firstName ?? "").toLowerCase();
+    const myLastName = (userPublic?.lastName ?? "").toLowerCase();
+
+    const isAssignedToMe =
+      (assignedUserId != null && user?.id != null && Number(assignedUserId) === Number(user.id)) ||
+      (!!task.assignee &&
+        task.assignee.firstName?.toLowerCase() === myFirstName &&
+        task.assignee.lastName?.toLowerCase() === myLastName);
 
     if (canManage && !isAssignedToMe) {
       toast.info("Poți adăuga la favorite doar task-urile asignate ție.");
@@ -320,7 +355,7 @@ const MyTasksPage: NextPage = () => {
     } finally {
       setTogglingFavoriteId(null);
     }
-};
+  };
 
   const handleStatusChange = async (taskId: number, newStatus: string) => {
     try {
@@ -417,179 +452,196 @@ const MyTasksPage: NextPage = () => {
       ) : (
         <Row>
           {visibleTasks
-  .sort((a, b) => (b.isFavorite === a.isFavorite ? 0 : b.isFavorite ? 1 : -1))
-  .map((task) => {
-    const userRole = projectRoles[task.projectId];
-    const canManage = userRole === "manager" || userRole === "creator";
-    const assignedUserId = task.assignedTo ?? task.assignee?.id ?? null;
-    const isAssignedToMe =
-      assignedUserId != null && user?.id != null && Number(assignedUserId) === Number(user.id);
-    const canSeeFavorite = !canManage || isAssignedToMe;
+            .sort((a, b) => (b.isFavorite === a.isFavorite ? 0 : b.isFavorite ? 1 : -1))
+            .map((task) => {
+              const userRole = projectRoles[task.projectId];
+              const canManage = userRole === "manager" || userRole === "creator";
+              const assignedUserId = task.assignedTo ?? task.assignee?.id ?? null;
 
-    return (
-      <Col md={6} lg={4} className="mb-4" key={task.id}>
-        <Card
-          className="h-100 shadow-sm"
-          style={{ borderTop: `4px solid ${getBorderColor(task.status)}`, cursor: "pointer" }}
-          role="button"
-          tabIndex={0}
-          onClick={() => router.push(`/task/${task.id}?projectId=${task.projectId}`)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              router.push(`/task/${task.id}?projectId=${task.projectId}`);
-            }
-          }}
-        >
-          <Card.Header className="d-flex justify-content-between align-items-center bg-white">
-            <div className="d-flex align-items-center gap-2">
-              {/* STAR - pentru membri: mereu; pentru manager/creator: doar dacă e asignat mie */}
-              {canSeeFavorite && (
-                <div
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleToggleFavorite(task);
-                  }}
-                  style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}
-                  title={task.isFavorite ? "Elimină de la favorite" : "Adaugă la favorite"}
-                >
-                  {togglingFavoriteId === task.id ? (
-                    <Spinner animation="border" size="sm" variant="warning" className="me-1" />
-                  ) : task.isFavorite ? (
-                    <FaStar className="text-warning fs-5 me-1" />
-                  ) : (
-                    <FaRegStar className="text-muted fs-5 me-1" />
-                  )}
-                </div>
-              )}
-              
-              {/* Dacă nu poate vedea steluța, ajustăm spațierea */}
-              {!canSeeFavorite && <div style={{ width: '24px' }}></div>}
-              
-              <div
-                className="d-flex align-items-center text-muted"
-                title={`Comentarii: ${commentCounts[task.id] ?? 0}`}
-              >
-                <FaRegStickyNote className="fs-6" />
-                <span className="ms-1 small">
-                  {loadingCommentCounts && commentCounts[task.id] === undefined
-                    ? "..."
-                    : commentCounts[task.id] ?? 0}
-                </span>
-              </div>
+              const myFirstName = (userPublic?.firstName ?? user?.firstName ?? "").toLowerCase();
+              const myLastName = (userPublic?.lastName ?? "").toLowerCase();
 
-              <small className="text-muted fw-bold ms-1 text-truncate" style={{ maxWidth: '150px' }}>
-                {task.project?.name || "Proiect necunoscut"}
-              </small>
-            </div>
-            {formatPriority(task.priority)}
-          </Card.Header>
-          
-          <Card.Body>
-            <div className="d-flex justify-content-between align-items-start">
-              <Card.Title>
-                <Link
-                  href={`/task/${task.id}?projectId=${task.projectId}`}
-                  className="text-decoration-none text-dark hover-primary"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {task.title}
-                </Link>
-              </Card.Title>
-            </div>
+              const isAssignedToMe =
+                (assignedUserId != null && user?.id != null && Number(assignedUserId) === Number(user.id)) ||
+                (!!task.assignee &&
+                  task.assignee.firstName?.toLowerCase() === myFirstName &&
+                  task.assignee.lastName?.toLowerCase() === myLastName);
 
-            <Card.Text className="text-muted small mb-3">
-              {task.description || "Fără descriere"}
-            </Card.Text>
+              const canToggleStar = !canManage || isAssignedToMe;
 
-            <div className="mb-2 small text-primary fw-bold d-flex align-items-center">
-              <FaUser className="me-2" />
-              {task.assignee ? `${task.assignee.firstName} ${task.assignee.lastName}` : "Nenasignat"}
-            </div>
+              return (
+                <Col md={6} lg={4} className="mb-4" key={task.id}>
+                  <Card
+                    className="h-100 shadow-sm"
+                    style={{ borderTop: `4px solid ${getBorderColor(task.status)}`, cursor: "pointer" }}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => router.push(`/task/${task.id}?projectId=${task.projectId}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        router.push(`/task/${task.id}?projectId=${task.projectId}`);
+                      }
+                    }}
+                  >
+                    <Card.Header className="d-flex justify-content-between align-items-center bg-white">
+                      <div className="d-flex align-items-center gap-2">
+                        <div
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!canToggleStar) {
+                              toast.info("Poți adăuga la favorite doar task-urile asignate ție.");
+                              return;
+                            }
+                            handleToggleFavorite(task);
+                          }}
+                          style={{
+                            cursor: canToggleStar ? "pointer" : "not-allowed",
+                            opacity: canToggleStar ? 1 : 0.35,
+                            display: "flex",
+                            alignItems: "center",
+                          }}
+                          title={
+                            canToggleStar
+                              ? task.isFavorite
+                                ? "Elimină de la favorite"
+                                : "Adaugă la favorite"
+                              : "Doar task-urile asignate ție pot fi favorite"
+                          }
+                        >
+                          {togglingFavoriteId === task.id ? (
+                            <Spinner animation="border" size="sm" variant="warning" className="me-1" />
+                          ) : task.isFavorite ? (
+                            <FaStar className="text-warning fs-5 me-1" />
+                          ) : (
+                            <FaRegStar className="text-muted fs-5 me-1" />
+                          )}
+                        </div>
 
-            {task.dueDate && (
-              <div className="mb-2 small text-danger d-flex align-items-center">
-                <FaCalendarAlt className="me-2" />
-                Deadline: {formatDate(task.dueDate)}
-              </div>
-            )}
+                        <div
+                          className="d-flex align-items-center text-muted"
+                          title={`Comentarii: ${commentCounts[task.id] ?? 0}`}
+                        >
+                          <FaRegStickyNote className="fs-6" />
+                          <span className="ms-1 small">
+                            {loadingCommentCounts && commentCounts[task.id] === undefined
+                              ? "..."
+                              : commentCounts[task.id] ?? 0}
+                          </span>
+                        </div>
 
-            {task.storyPointEstimate !== undefined && (
-              <div className="mb-2 small text-dark d-flex align-items-center">
-                <FaAsterisk className="me-2" />
-                Story Points: {task.storyPointEstimate}
-              </div>
-            )}
+                        <small className="text-muted fw-bold ms-1 text-truncate" style={{ maxWidth: '150px' }}>
+                          {task.project?.name || "Proiect necunoscut"}
+                        </small>
+                      </div>
+                      {formatPriority(task.priority)}
+                    </Card.Header>
 
-            {task.updatedAt && (
-              <div className="mb-3 small text-muted d-flex align-items-center">
-                <FaClock className="me-2" />
-                Actualizat: {formatDateTime(task.updatedAt)}
-              </div>
-            )}
+                    <Card.Body>
+                      <div className="d-flex justify-content-between align-items-start">
+                        <Card.Title>
+                          <Link
+                            href={`/task/${task.id}?projectId=${task.projectId}`}
+                            className="text-decoration-none text-dark hover-primary"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {task.title}
+                          </Link>
+                        </Card.Title>
+                      </div>
 
-            <hr />
-            
-            <Form.Group controlId={`status-${task.id}`}>
-              <Form.Label className="small fw-bold">Modifică Status:</Form.Label>
-              <div className="d-flex align-items-center gap-2">
-                <Form.Select
-                  size="sm"
-                  value={task.status}
-                  disabled={updatingTaskId === task.id}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => handleStatusChange(task.id, e.target.value)}
-                  style={{
-                    borderLeft: "4px solid",
-                    borderLeftColor: task.status === TaskStatus.Finished ? '#198754' : '#0d6efd'
-                  }}
-                >
-                  <option value={TaskStatus.NotStarted}>⚪ Neînceput</option>
-                  <option value={TaskStatus.InProgress}>🔵 În lucru</option>
-                  <option value={TaskStatus.Stuck}>🔴 Blocat</option>
-                  <option value={TaskStatus.InTesting}>🟡 În testare</option>
-                  <option value={TaskStatus.Finished}>🟢 Finalizat</option>
-                </Form.Select>
-                
-                {updatingTaskId === task.id && (
-                  <Spinner size="sm" animation="border" variant="primary" />
-                )}
-              </div>
-            </Form.Group>
-          </Card.Body>
-          
-          {canManage && (
-            <Card.Footer className="bg-white border-top-0 d-flex justify-content-end gap-2 pb-3">
-              <Button
-                variant="outline-primary"
-                size="sm"
-                title="Asignează utilizator"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleOpenAssignModal(task);
-                }}
-              >
-                <FaUserPlus /> Asignează
-              </Button>
-              
-              <Button
-                variant="outline-danger"
-                size="sm"
-                title="Șterge Task"
-                disabled={deletingTaskId === task.id}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDeleteTask(task);
-                }}
-              >
-                {deletingTaskId === task.id ? <Spinner size="sm" /> : <FaTrash />}
-              </Button>
-            </Card.Footer>
-          )}
-        </Card>
-      </Col>
-    );
-  })}
+                      <Card.Text className="text-muted small mb-3">
+                        {task.description || "Fără descriere"}
+                      </Card.Text>
+
+                      <div className="mb-2 small text-primary fw-bold d-flex align-items-center">
+                        <FaUser className="me-2" />
+                        {task.assignee ? `${task.assignee.firstName} ${task.assignee.lastName}` : "Neasignat"}
+                      </div>
+
+                      {task.dueDate && (
+                        <div className="mb-2 small text-danger d-flex align-items-center">
+                          <FaCalendarAlt className="me-2" />
+                          Deadline: {formatDate(task.dueDate)}
+                        </div>
+                      )}
+
+                      {task.storyPointEstimate !== undefined && (
+                        <div className="mb-2 small text-dark d-flex align-items-center">
+                          <FaAsterisk className="me-2" />
+                          Story Points: {task.storyPointEstimate}
+                        </div>
+                      )}
+
+                      {task.updatedAt && (
+                        <div className="mb-3 small text-muted d-flex align-items-center">
+                          <FaClock className="me-2" />
+                          Actualizat: {formatDateTime(task.updatedAt)}
+                        </div>
+                      )}
+
+                      <hr />
+
+                      <Form.Group controlId={`status-${task.id}`}>
+                        <Form.Label className="small fw-bold">Modifică Status:</Form.Label>
+                        <div className="d-flex align-items-center gap-2">
+                          <Form.Select
+                            size="sm"
+                            value={task.status}
+                            disabled={updatingTaskId === task.id}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => handleStatusChange(task.id, e.target.value)}
+                            style={{
+                              borderLeft: "4px solid",
+                              borderLeftColor: task.status === TaskStatus.Finished ? '#198754' : '#0d6efd'
+                            }}
+                          >
+                            <option value={TaskStatus.NotStarted}>⚪ Neînceput</option>
+                            <option value={TaskStatus.InProgress}>🔵 În lucru</option>
+                            <option value={TaskStatus.Stuck}>🔴 Blocat</option>
+                            <option value={TaskStatus.InTesting}>🟡 În testare</option>
+                            <option value={TaskStatus.Finished}>🟢 Finalizat</option>
+                          </Form.Select>
+
+                          {updatingTaskId === task.id && (
+                            <Spinner size="sm" animation="border" variant="primary" />
+                          )}
+                        </div>
+                      </Form.Group>
+                    </Card.Body>
+
+                    {canManage && (
+                      <Card.Footer className="bg-white border-top-0 d-flex justify-content-end gap-2 pb-3">
+                        <Button
+                          variant="outline-primary"
+                          size="sm"
+                          title="Asignează utilizator"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenAssignModal(task);
+                          }}
+                        >
+                          <FaUserPlus /> Asignează
+                        </Button>
+
+                        <Button
+                          variant="outline-danger"
+                          size="sm"
+                          title="Șterge Task"
+                          disabled={deletingTaskId === task.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteTask(task);
+                          }}
+                        >
+                          {deletingTaskId === task.id ? <Spinner size="sm" /> : <FaTrash />}
+                        </Button>
+                      </Card.Footer>
+                    )}
+                  </Card>
+                </Col>
+              );
+            })}
         </Row>
       )}
       <Modal show={showAssignModal} onHide={() => setShowAssignModal(false)} centered size="sm">
@@ -609,7 +661,7 @@ const MyTasksPage: NextPage = () => {
                   value={selectedMemberId}
                   onChange={(e) => setSelectedMemberId(e.target.value)}
                 >
-                  <option value="">-- Neasignat --</option>
+                  <option value="">Neasignat</option>
                   {assignableMembers.map(member => (
                     <option key={member.userId} value={member.userId}>
                       {member.firstName} {member.lastName} ({member.userRoleInProject})

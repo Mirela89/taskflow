@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import type { NextPage } from "next";
 import { useRouter } from "next/navigation";
 import axios from "@/lib/axios";
@@ -94,6 +94,11 @@ const MyProjectsPage: NextPage = () => {
   const currentSprints =
     addTaskProjectId ? (projectSprints[addTaskProjectId] || []) : [];
 
+  const activeProjectName = useMemo(() => {
+    const id = addMemberProjectId ?? addTaskProjectId;
+    if (!id) return null;
+    return projects.find(p => p.id === id)?.name ?? null;
+  }, [addMemberProjectId, addTaskProjectId, projects]);
 
   useEffect(() => {
     if (userLoading) return;
@@ -176,6 +181,9 @@ const MyProjectsPage: NextPage = () => {
       toast.error("Nu s-au putut încărca membrii proiectului.");
     }
   };
+
+
+
 
   // ---- Membri ----
   const handleOpenAddMember = (projectId: number) => {
@@ -342,7 +350,7 @@ const MyProjectsPage: NextPage = () => {
           </Col>
         </Row>
       ) : (
-        <Row>
+        <Row className="align-items-stretch">
           {projects.map((project) => {
             const canManageMembers =
               project.userRoleInProject === "creator" ||
@@ -354,10 +362,10 @@ const MyProjectsPage: NextPage = () => {
               project.userRoleInProject === "manager";
 
             return (
-              <Col md={4} className="mb-3" key={project.id}>
-                <Card style={{ height: "100%" }}>
+              <Col md={4} className="mb-3 d-flex" key={project.id}>
+                <Card className="h-100 w-100 project-card">
                   <Card.Body
-                    style={{ cursor: "pointer" }}
+                    style={{ cursor: "pointer", display: "flex", flexDirection: "column" }}
                     onClick={() => router.push(`/projects/${project.id}`)}
                   >
                     <div className="d-flex justify-content-between align-items-start mb-2">
@@ -373,16 +381,13 @@ const MyProjectsPage: NextPage = () => {
                         : project.description}
                     </Card.Text>
 
-                    <div className="d-flex justify-content-between small text-muted mt-3">
-                      <span>
-                        Prioritate: {formatPriority(project.priority)}
-                      </span>
-                      {project.dueDate && (
-                        <span>
-                          Deadline:{" "}
-                          {formatDate(project.dueDate)}
-                        </span>
-                      )}
+                    <div className="mt-auto">
+                      <div className="d-flex justify-content-between small text-muted">
+                        <span>Prioritate: {formatPriority(project.priority)}</span>
+                        {project.dueDate && (
+                          <span>Deadline: {formatDate(project.dueDate)}</span>
+                        )}
+                      </div>
                     </div>
                   </Card.Body>
 
@@ -415,7 +420,9 @@ const MyProjectsPage: NextPage = () => {
                       {/* ---- MODAL: Adaugă membru ---- */}
                       <Modal show={showAddMemberModal} onHide={handleCloseAddMember} centered>
                         <Modal.Header closeButton>
-                          <Modal.Title>Adaugă membru</Modal.Title>
+                          <Modal.Title>
+                            Adaugă membru în {activeProjectName ? <span className="text-muted fw-normal">„{activeProjectName}”</span> : null}
+                          </Modal.Title>
                         </Modal.Header>
 
                         <Modal.Body>
@@ -460,7 +467,9 @@ const MyProjectsPage: NextPage = () => {
                       {/* ---- MODAL: Adaugă task ---- */}
                       <Modal show={showAddTaskModal} onHide={handleCloseAddTask} centered size="lg" scrollable>
                         <Modal.Header closeButton>
-                          <Modal.Title>Adaugă task</Modal.Title>
+                          <Modal.Title>
+                            Adaugă task în {activeProjectName ? <span className="text-muted fw-normal">„{activeProjectName}”</span> : null}
+                          </Modal.Title>
                         </Modal.Header>
 
                         <Modal.Body>

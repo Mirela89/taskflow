@@ -429,7 +429,9 @@ export default function TaskDetailsPage() {
     if (!task || !canEditTask) return;
 
     setShowAssignModal(true);
-    setSelectedMemberId("");
+    // setSelectedMemberId("");
+    const alreadyAssignedId = task.assignedTo ?? task.assignee?.id ?? null;
+    setSelectedMemberId(alreadyAssignedId ? String(alreadyAssignedId) : "");
 
     try {
       setLoadingMembers(true);
@@ -603,6 +605,18 @@ export default function TaskDetailsPage() {
     }
   };
 
+  const alreadyAssignedId = useMemo(() => {
+    return task?.assignedTo ?? task?.assignee?.id ?? null;
+  }, [task]);
+
+  const membersForAssignDropdown = useMemo(() => {
+    if (!alreadyAssignedId) return assignableMembers;
+
+    return assignableMembers.filter(
+      (m) => Number(m.userId) !== Number(alreadyAssignedId)
+    );
+  }, [assignableMembers, alreadyAssignedId]);
+
   return (
     <Container className="py-4" style={{ maxWidth: 1200 }}>
       <div className="d-flex align-items-center justify-content-between mb-3">
@@ -614,11 +628,16 @@ export default function TaskDetailsPage() {
           &larr; Înapoi
         </Button>
 
-        <Link href="/my-tasks" className="text-decoration-none">
+        {/* <Link href="/my-tasks" className="text-decoration-none">
           {canSeeTeamTasks
             ? "Vezi task-urile mele și ale echipei"
             : "Vezi task-urile mele"}
-        </Link>
+        </Link> */}
+        <Button variant="link" className="p-0 small text-decoration-none" onClick={() => router.push("/my-tasks")}>
+          {canSeeTeamTasks
+            ? "Vezi task-urile mele și ale echipei"
+            : "Vezi task-urile mele"}
+        </Button>
       </div>
 
       {loading ? (
@@ -673,7 +692,7 @@ export default function TaskDetailsPage() {
                 className="text-decoration-none small d-flex align-items-center"
               >
                 <FaFolderOpen className="me-2" />
-                Proiect: {task.project.name}
+                {task.project.name}
               </Link>
             ) : null}
           </Card.Header>
@@ -852,72 +871,72 @@ export default function TaskDetailsPage() {
                         >
                           <div className="d-flex flex-column gap-2">
                             {comments.map((comment) => {
-                            const author = comment.user || comment.User;
-                            const member = assignableMembers.find(
-                              (m) => Number(m.userId) === Number(comment.authorId)
-                            );
-                            const creatorLabel =
-                              projectCreator?.id != null &&
-                              Number(comment.authorId) === Number(projectCreator.id)
-                                ? [projectCreator.firstName, projectCreator.lastName]
+                              const author = comment.user || comment.User;
+                              const member = assignableMembers.find(
+                                (m) => Number(m.userId) === Number(comment.authorId)
+                              );
+                              const creatorLabel =
+                                projectCreator?.id != null &&
+                                  Number(comment.authorId) === Number(projectCreator.id)
+                                  ? [projectCreator.firstName, projectCreator.lastName]
                                     .filter(Boolean)
                                     .join(" ")
-                                : "";
-                            const authorLabel = author
-                              ? [author.firstName, author.lastName].filter(Boolean).join(" ")
-                              : member
-                                ? `${member.firstName} ${member.lastName}`
-                                : creatorLabel
-                                  ? creatorLabel
-                                  : `Autor #${comment.authorId}`;
-                            const isAdmin = user?.role === "admin";
-                            const isTaskOwner =
-                              task?.createdBy != null &&
-                              Number(task.createdBy) === Number(user?.id);
-                            const userEmail = user?.email?.toLowerCase?.() ?? "";
-                            const authorEmail = author?.email?.toLowerCase?.() ?? "";
-                            const isAuthor =
-                              (author?.id != null &&
-                                user?.id != null &&
-                                Number(author.id) === Number(user.id)) ||
-                              (userEmail && authorEmail && userEmail === authorEmail) ||
-                              (comment.authorId != null &&
-                                user?.id != null &&
-                                Number(comment.authorId) === Number(user.id)) ||
-                              (comment.authorId != null &&
-                                currentMemberId != null &&
-                                Number(comment.authorId) === Number(currentMemberId));
-                            const canDelete = isAuthor || canEditTask || isAdmin || isTaskOwner;
+                                  : "";
+                              const authorLabel = author
+                                ? [author.firstName, author.lastName].filter(Boolean).join(" ")
+                                : member
+                                  ? `${member.firstName} ${member.lastName}`
+                                  : creatorLabel
+                                    ? creatorLabel
+                                    : `Autor #${comment.authorId}`;
+                              const isAdmin = user?.role === "admin";
+                              const isTaskOwner =
+                                task?.createdBy != null &&
+                                Number(task.createdBy) === Number(user?.id);
+                              const userEmail = user?.email?.toLowerCase?.() ?? "";
+                              const authorEmail = author?.email?.toLowerCase?.() ?? "";
+                              const isAuthor =
+                                (author?.id != null &&
+                                  user?.id != null &&
+                                  Number(author.id) === Number(user.id)) ||
+                                (userEmail && authorEmail && userEmail === authorEmail) ||
+                                (comment.authorId != null &&
+                                  user?.id != null &&
+                                  Number(comment.authorId) === Number(user.id)) ||
+                                (comment.authorId != null &&
+                                  currentMemberId != null &&
+                                  Number(comment.authorId) === Number(currentMemberId));
+                              const canDelete = isAuthor || canEditTask || isAdmin || isTaskOwner;
 
-                            return (
-                              <Card key={comment.id} className="border-0 shadow-sm">
-                                <Card.Body className="py-2 px-3">
-                                  <div className="d-flex justify-content-between align-items-center mb-1">
-                                    <small className="fw-bold text-primary">{authorLabel}</small>
-                                    <div className="d-flex align-items-center gap-2">
-                                      <small className="text-muted" style={{ fontSize: "0.75rem" }}>
-                                        {formatDateTime(comment.createdAt)}
-                                      </small>
-                                      {canDelete ? (
-                                        <Button
-                                          variant="link"
-                                          size="sm"
-                                          className="p-0 text-danger"
-                                          onClick={() => handleDeleteComment(comment.id)}
-                                          disabled={deletingCommentId === comment.id}
-                                          title="Șterge comentariul"
-                                        >
-                                          <FaTrash />
-                                        </Button>
-                                      ) : null}
+                              return (
+                                <Card key={comment.id} className="border-0 shadow-sm">
+                                  <Card.Body className="py-2 px-3">
+                                    <div className="d-flex justify-content-between align-items-center mb-1">
+                                      <small className="fw-bold text-primary">{authorLabel}</small>
+                                      <div className="d-flex align-items-center gap-2">
+                                        <small className="text-muted" style={{ fontSize: "0.75rem" }}>
+                                          {formatDateTime(comment.createdAt)}
+                                        </small>
+                                        {canDelete ? (
+                                          <Button
+                                            variant="link"
+                                            size="sm"
+                                            className="p-0 text-danger"
+                                            onClick={() => handleDeleteComment(comment.id)}
+                                            disabled={deletingCommentId === comment.id}
+                                            title="Șterge comentariul"
+                                          >
+                                            <FaTrash />
+                                          </Button>
+                                        ) : null}
+                                      </div>
                                     </div>
-                                  </div>
-                                  <div className="text-dark" style={{ whiteSpace: "pre-wrap" }}>
-                                    {comment.body}
-                                  </div>
-                                </Card.Body>
-                              </Card>
-                            );
+                                    <div className="text-dark" style={{ whiteSpace: "pre-wrap" }}>
+                                      {comment.body}
+                                    </div>
+                                  </Card.Body>
+                                </Card>
+                              );
                             })}
                           </div>
                         </div>
@@ -1117,9 +1136,17 @@ export default function TaskDetailsPage() {
                   value={selectedMemberId}
                   onChange={(e) => setSelectedMemberId(e.target.value)}
                 >
-                  <option value="">-- Selectează --</option>
-                  {assignableMembers.map((m) => (
-                    <option key={m.userId} value={m.userId}>
+                  {/* opțional: dacă vrei să permiți dez-asignarea */}
+                  <option value="0">Neasignat</option>
+
+                  {alreadyAssignedId && task?.assignee ? (
+                    <option value={String(alreadyAssignedId)}>
+                      {task.assignee.firstName} {task.assignee.lastName} (curent)
+                    </option>
+                  ) : null}
+
+                  {membersForAssignDropdown.map((m) => (
+                    <option key={m.userId} value={String(m.userId)}>
                       {m.firstName} {m.lastName} ({m.userRoleInProject})
                     </option>
                   ))}

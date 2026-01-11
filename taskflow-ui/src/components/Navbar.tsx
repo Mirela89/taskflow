@@ -35,6 +35,11 @@ export default function AppNavbar() {
                 <Nav.Link onClick={() => router.push("/my-projects")}>
                   Proiecte
                 </Nav.Link>
+
+                <Nav.Link onClick={() => router.push("/my-tasks")}>
+                  Task-urile mele
+                </Nav.Link>
+
                 {user?.role === "admin" && (
                   <Nav.Link onClick={() => router.push("/admin")}>
                     Admin Panel
