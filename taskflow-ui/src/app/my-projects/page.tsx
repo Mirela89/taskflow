@@ -50,10 +50,12 @@ const MyProjectsPage: NextPage = () => {
 
   // ---- state pentru formularul de adăugare membru ----
   // const [showAddMemberFor, setShowAddMemberFor] = useState<number | null>(null);
-  const [addMemberProjectId, setAddMemberProjectId] = useState<number | null>(null);
+  const [addMemberProjectId, setAddMemberProjectId] = useState<number | null>(
+    null,
+  );
   const [newUserEmail, setNewUserEmail] = useState<string>("");
   const [newUserRole, setNewUserRole] = useState<"member" | "manager">(
-    "member"
+    "member",
   );
   const [addMemberLoading, setAddMemberLoading] = useState(false);
   const [addMemberError, setAddMemberError] = useState<string | null>(null);
@@ -82,22 +84,26 @@ const MyProjectsPage: NextPage = () => {
 
   type ProjectSprint = { id: number; name: string };
 
-  const [projectSprints, setProjectSprints] = useState<Record<number, ProjectSprint[]>>({});
+  const [projectSprints, setProjectSprints] = useState<
+    Record<number, ProjectSprint[]>
+  >({});
   const [taskSprintId, setTaskSprintId] = useState<string>("");
 
   const showAddMemberModal = addMemberProjectId !== null;
   const showAddTaskModal = addTaskProjectId !== null;
 
-  const currentMembers =
-    addTaskProjectId ? (projectMembers[addTaskProjectId] || []) : [];
+  const currentMembers = addTaskProjectId
+    ? projectMembers[addTaskProjectId] || []
+    : [];
 
-  const currentSprints =
-    addTaskProjectId ? (projectSprints[addTaskProjectId] || []) : [];
+  const currentSprints = addTaskProjectId
+    ? projectSprints[addTaskProjectId] || []
+    : [];
 
   const activeProjectName = useMemo(() => {
     const id = addMemberProjectId ?? addTaskProjectId;
     if (!id) return null;
-    return projects.find(p => p.id === id)?.name ?? null;
+    return projects.find((p) => p.id === id)?.name ?? null;
   }, [addMemberProjectId, addTaskProjectId, projects]);
 
   useEffect(() => {
@@ -114,13 +120,13 @@ const MyProjectsPage: NextPage = () => {
     const fetchProjects = async () => {
       try {
         const res = await axios.get<{ projects: Project[] }>(
-          "/project/my-projects"
+          "/project/my-projects",
         );
         setProjects(res.data.projects);
       } catch (err: any) {
         setError(
           err.response?.data?.error ||
-          "A apărut o eroare la preluarea proiectelor."
+            "A apărut o eroare la preluarea proiectelor.",
         );
       } finally {
         setLoading(false);
@@ -173,17 +179,16 @@ const MyProjectsPage: NextPage = () => {
 
       setProjectSprints((prev) => ({
         ...prev,
-        [projectId]: (res.data.sprints || []).map((s) => ({ id: s.id, name: s.name })),
+        [projectId]: (res.data.sprints || []).map((s) => ({
+          id: s.id,
+          name: s.name,
+        })),
       }));
-
     } catch (err: any) {
       console.error("Eroare la preluarea membrilor proiectului:", err);
       toast.error("Nu s-au putut încărca membrii proiectului.");
     }
   };
-
-
-
 
   // ---- Membri ----
   const handleOpenAddMember = (projectId: number) => {
@@ -280,8 +285,14 @@ const MyProjectsPage: NextPage = () => {
 
     let storyPointEstimateNumber: number | undefined = undefined;
     if (taskStoryPoints !== 0) {
-      if (!Number.isInteger(taskStoryPoints) || taskStoryPoints < 1 || taskStoryPoints > 999) {
-        setAddTaskError("Story points trebuie să fie un număr întreg între 1 și 999.");
+      if (
+        !Number.isInteger(taskStoryPoints) ||
+        taskStoryPoints < 1 ||
+        taskStoryPoints > 999
+      ) {
+        setAddTaskError(
+          "Story points trebuie să fie un număr întreg între 1 și 999.",
+        );
         return;
       }
       storyPointEstimateNumber = taskStoryPoints;
@@ -289,7 +300,9 @@ const MyProjectsPage: NextPage = () => {
 
     const priority = taskPriority === "" ? undefined : taskPriority;
     const sprintId = taskSprintId ? Number(taskSprintId) : undefined;
-    const assignedToNumber = taskAssignedTo ? Number(taskAssignedTo) : undefined;
+    const assignedToNumber = taskAssignedTo
+      ? Number(taskAssignedTo)
+      : undefined;
 
     try {
       setAddTaskLoading(true);
@@ -341,12 +354,83 @@ const MyProjectsPage: NextPage = () => {
       )}
 
       {projects.length === 0 ? (
-        <Row>
-          <Col>
-            <Alert variant="info">
-              Nu ai încă niciun proiect.{" "}
-              <Link href="/new-project">Creează un proiect nou</Link>.
-            </Alert>
+        <Row className="align-items-stretch">
+          {/* Card placeholder gri */}
+          <Col md={4} className="mb-3 d-flex">
+            <Card
+              className="h-100 w-100"
+              style={{
+                opacity: 0.4,
+                filter: "grayscale(100%)",
+                pointerEvents: "none",
+              }}
+            >
+              <Card.Body style={{ display: "flex", flexDirection: "column" }}>
+                <div className="d-flex justify-content-between align-items-start mb-2">
+                  <Card.Title className="mb-0">Nume proiect</Card.Title>
+                  <Badge bg="secondary">Creator</Badge>
+                </div>
+                <Card.Text className="text-muted">
+                  Descrierea proiectului va apărea aici. Poți adăuga o descriere
+                  când creezi proiectul.
+                </Card.Text>
+                <div className="mt-auto">
+                  <div className="d-flex justify-content-between small text-muted">
+                    <span>Prioritate: Medie</span>
+                    <span>Deadline: 01.01.2026</span>
+                  </div>
+                </div>
+              </Card.Body>
+              <Card.Footer>
+                <div className="d-flex flex-wrap gap-2">
+                  <Button variant="outline-primary" size="sm" disabled>
+                    Adaugă membru
+                  </Button>
+                  <Button variant="outline-success" size="sm" disabled>
+                    Adaugă task
+                  </Button>
+                </div>
+              </Card.Footer>
+            </Card>
+          </Col>
+
+          {/* Card call-to-action */}
+          <Col md={4} className="mb-3 d-flex">
+            <Card
+              className="h-100 w-100 border-primary"
+              style={{ borderStyle: "dashed", borderWidth: "2px" }}
+            >
+              <Card.Body
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  textAlign: "center",
+                  padding: "32px",
+                }}
+              >
+                <div style={{ fontSize: "36px", marginBottom: "16px" }}>📁</div>
+                <Card.Title style={{ fontWeight: 600, marginBottom: "10px" }}>
+                  {user?.role === "manager" || user?.role === "admin"
+                    ? "Creează primul tău proiect"
+                    : "Niciun proiect încă"}
+                </Card.Title>
+                <Card.Text
+                  className="text-muted"
+                  style={{ fontSize: "14px", marginBottom: "20px" }}
+                >
+                  {user?.role === "manager" || user?.role === "admin"
+                    ? "Organizează activitățile echipei tale într-un singur loc."
+                    : "Nu ești încă asociat cu niciun proiect. Așteaptă să fii adăugat de un manager."}
+                </Card.Text>
+                {(user?.role === "manager" || user?.role === "admin") && (
+                  <Link href="/new-project" className="btn btn-primary">
+                    + Proiect nou
+                  </Link>
+                )}
+              </Card.Body>
+            </Card>
           </Col>
         </Row>
       ) : (
@@ -365,7 +449,11 @@ const MyProjectsPage: NextPage = () => {
               <Col md={4} className="mb-3 d-flex" key={project.id}>
                 <Card className="h-100 w-100 project-card">
                   <Card.Body
-                    style={{ cursor: "pointer", display: "flex", flexDirection: "column" }}
+                    style={{
+                      cursor: "pointer",
+                      display: "flex",
+                      flexDirection: "column",
+                    }}
                     onClick={() => router.push(`/projects/${project.id}`)}
                   >
                     <div className="d-flex justify-content-between align-items-start mb-2">
@@ -383,7 +471,9 @@ const MyProjectsPage: NextPage = () => {
 
                     <div className="mt-auto">
                       <div className="d-flex justify-content-between small text-muted">
-                        <span>Prioritate: {formatPriority(project.priority)}</span>
+                        <span>
+                          Prioritate: {formatPriority(project.priority)}
+                        </span>
                         {project.dueDate && (
                           <span>Deadline: {formatDate(project.dueDate)}</span>
                         )}
@@ -418,10 +508,19 @@ const MyProjectsPage: NextPage = () => {
 
                       {/* formular adăugare membru */}
                       {/* ---- MODAL: Adaugă membru ---- */}
-                      <Modal show={showAddMemberModal} onHide={handleCloseAddMember} centered>
+                      <Modal
+                        show={showAddMemberModal}
+                        onHide={handleCloseAddMember}
+                        centered
+                      >
                         <Modal.Header closeButton>
                           <Modal.Title>
-                            Adaugă membru în {activeProjectName ? <span className="text-muted fw-normal">„{activeProjectName}”</span> : null}
+                            Adaugă membru în{" "}
+                            {activeProjectName ? (
+                              <span className="text-muted fw-normal">
+                                „{activeProjectName}”
+                              </span>
+                            ) : null}
                           </Modal.Title>
                         </Modal.Header>
 
@@ -433,7 +532,9 @@ const MyProjectsPage: NextPage = () => {
                           )}
 
                           <Form.Group className="mb-2">
-                            <Form.Label className="mb-1">Email utilizator</Form.Label>
+                            <Form.Label className="mb-1">
+                              Email utilizator
+                            </Form.Label>
                             <Form.Control
                               type="email"
                               value={newUserEmail}
@@ -443,10 +544,16 @@ const MyProjectsPage: NextPage = () => {
                           </Form.Group>
 
                           <Form.Group className="mb-2">
-                            <Form.Label className="mb-1">Rol în proiect</Form.Label>
+                            <Form.Label className="mb-1">
+                              Rol în proiect
+                            </Form.Label>
                             <Form.Select
                               value={newUserRole}
-                              onChange={(e) => setNewUserRole(e.target.value as "member" | "manager")}
+                              onChange={(e) =>
+                                setNewUserRole(
+                                  e.target.value as "member" | "manager",
+                                )
+                              }
                             >
                               <option value="member">Membru</option>
                               <option value="manager">Manager</option>
@@ -455,20 +562,39 @@ const MyProjectsPage: NextPage = () => {
                         </Modal.Body>
 
                         <Modal.Footer>
-                          <Button variant="secondary" onClick={handleCloseAddMember} disabled={addMemberLoading}>
+                          <Button
+                            variant="secondary"
+                            onClick={handleCloseAddMember}
+                            disabled={addMemberLoading}
+                          >
                             Anulează
                           </Button>
-                          <Button variant="primary" onClick={handleAddMember} disabled={addMemberLoading}>
+                          <Button
+                            variant="primary"
+                            onClick={handleAddMember}
+                            disabled={addMemberLoading}
+                          >
                             {addMemberLoading ? "Se adaugă..." : "Confirmă"}
                           </Button>
                         </Modal.Footer>
                       </Modal>
 
                       {/* ---- MODAL: Adaugă task ---- */}
-                      <Modal show={showAddTaskModal} onHide={handleCloseAddTask} centered size="lg" scrollable>
+                      <Modal
+                        show={showAddTaskModal}
+                        onHide={handleCloseAddTask}
+                        centered
+                        size="lg"
+                        scrollable
+                      >
                         <Modal.Header closeButton>
                           <Modal.Title>
-                            Adaugă task în {activeProjectName ? <span className="text-muted fw-normal">„{activeProjectName}”</span> : null}
+                            Adaugă task în{" "}
+                            {activeProjectName ? (
+                              <span className="text-muted fw-normal">
+                                „{activeProjectName}”
+                              </span>
+                            ) : null}
                           </Modal.Title>
                         </Modal.Header>
 
@@ -495,7 +621,9 @@ const MyProjectsPage: NextPage = () => {
                               as="textarea"
                               rows={2}
                               value={taskDescription}
-                              onChange={(e) => setTaskDescription(e.target.value)}
+                              onChange={(e) =>
+                                setTaskDescription(e.target.value)
+                              }
                               placeholder="Detalii despre task..."
                             />
                           </Form.Group>
@@ -521,10 +649,14 @@ const MyProjectsPage: NextPage = () => {
 
                             <Col xs={6}>
                               <Form.Group>
-                                <Form.Label className="mb-1">Prioritate</Form.Label>
+                                <Form.Label className="mb-1">
+                                  Prioritate
+                                </Form.Label>
                                 <Form.Select
                                   value={taskPriority}
-                                  onChange={(e) => setTaskPriority(e.target.value as any)}
+                                  onChange={(e) =>
+                                    setTaskPriority(e.target.value as any)
+                                  }
                                 >
                                   <option value="">Selectează...</option>
                                   <option value="low">Scăzută</option>
@@ -536,23 +668,37 @@ const MyProjectsPage: NextPage = () => {
                           </Row>
 
                           <Form.Group className="mb-2">
-                            <Form.Label className="mb-1">Estimare Story Points</Form.Label>
+                            <Form.Label className="mb-1">
+                              Estimare Story Points
+                            </Form.Label>
                             <Form.Control
                               type="number"
                               min={0}
                               max={999}
                               step={1}
                               value={taskStoryPoints}
-                              onChange={(e) => setTaskStoryPoints(e.target.value === "" ? 0 : Number(e.target.value))}
+                              onChange={(e) =>
+                                setTaskStoryPoints(
+                                  e.target.value === ""
+                                    ? 0
+                                    : Number(e.target.value),
+                                )
+                              }
                             />
-                            <Form.Text className="text-muted">0 înseamnă că nu are o estimare.</Form.Text>
+                            <Form.Text className="text-muted">
+                              0 înseamnă că nu are o estimare.
+                            </Form.Text>
                           </Form.Group>
 
                           <Form.Group className="mb-2">
-                            <Form.Label className="mb-1">Membru responsabil (opțional)</Form.Label>
+                            <Form.Label className="mb-1">
+                              Membru responsabil (opțional)
+                            </Form.Label>
                             <Form.Select
                               value={taskAssignedTo}
-                              onChange={(e) => setTaskAssignedTo(e.target.value)}
+                              onChange={(e) =>
+                                setTaskAssignedTo(e.target.value)
+                              }
                               disabled={loadingTaskMeta}
                             >
                               <option value="">Neasignat</option>
@@ -565,7 +711,9 @@ const MyProjectsPage: NextPage = () => {
                           </Form.Group>
 
                           <Form.Group className="mb-2">
-                            <Form.Label className="mb-1">Sprint (opțional)</Form.Label>
+                            <Form.Label className="mb-1">
+                              Sprint (opțional)
+                            </Form.Label>
                             <Form.Select
                               value={taskSprintId}
                               onChange={(e) => setTaskSprintId(e.target.value)}
@@ -581,16 +729,30 @@ const MyProjectsPage: NextPage = () => {
                           </Form.Group>
 
                           <Form.Group className="mb-2">
-                            <Form.Label className="mb-1">Deadline (opțional)</Form.Label>
-                            <Form.Control type="date" value={taskDueDate} onChange={(e) => setTaskDueDate(e.target.value)} />
+                            <Form.Label className="mb-1">
+                              Deadline (opțional)
+                            </Form.Label>
+                            <Form.Control
+                              type="date"
+                              value={taskDueDate}
+                              onChange={(e) => setTaskDueDate(e.target.value)}
+                            />
                           </Form.Group>
                         </Modal.Body>
 
                         <Modal.Footer>
-                          <Button variant="secondary" onClick={handleCloseAddTask} disabled={addTaskLoading}>
+                          <Button
+                            variant="secondary"
+                            onClick={handleCloseAddTask}
+                            disabled={addTaskLoading}
+                          >
                             Anulează
                           </Button>
-                          <Button variant="success" onClick={handleAddTask} disabled={addTaskLoading}>
+                          <Button
+                            variant="success"
+                            onClick={handleAddTask}
+                            disabled={addTaskLoading}
+                          >
                             {addTaskLoading ? "Se salvează..." : "Creează task"}
                           </Button>
                         </Modal.Footer>
